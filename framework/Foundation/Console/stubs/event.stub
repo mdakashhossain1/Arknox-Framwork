@@ -1,0 +1,36 @@
+<?php
+
+namespace {{ namespace }};
+
+use Arknox\Broadcasting\Channel;
+use Arknox\Broadcasting\InteractsWithSockets;
+use Arknox\Broadcasting\PresenceChannel;
+use Arknox\Broadcasting\PrivateChannel;
+use Arknox\Contracts\Broadcasting\ShouldBroadcast;
+use Arknox\Foundation\Events\Dispatchable;
+use Arknox\Queue\SerializesModels;
+
+class {{ class }}
+{
+    use Dispatchable, InteractsWithSockets, SerializesModels;
+
+    /**
+     * Create a new event instance.
+     */
+    public function __construct()
+    {
+        //
+    }
+
+    /**
+     * Get the channels the event should broadcast on.
+     *
+     * @return array<int, Channel>
+     */
+    public function broadcastOn(): array
+    {
+        return [
+            new PrivateChannel('channel-name'),
+        ];
+    }
+}

@@ -1,0 +1,34 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Arknox\Foundation\Providers;
+
+use Arknox\Compatibility\Console\UpgradeCheckCommand;
+use Arknox\Compatibility\Console\UpgradeFixCommand;
+use Arknox\Http\Middleware\SetSecurityHeaders;
+use Arknox\Native\Console\BuildNativeCommand;
+use Arknox\Seo\SeoServiceProvider;
+use Arknox\Server\Console\TurboServeCommand;
+use Arknox\Support\AggregateServiceProvider;
+
+class ArknoxServiceProvider extends AggregateServiceProvider
+{
+    protected $providers = [
+        SeoServiceProvider::class,
+    ];
+
+    public function boot(): void
+    {
+        $this->app['router']->pushMiddlewareToGroup('web', SetSecurityHeaders::class);
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                BuildNativeCommand::class,
+                TurboServeCommand::class,
+                UpgradeCheckCommand::class,
+                UpgradeFixCommand::class,
+            ]);
+        }
+    }
+}

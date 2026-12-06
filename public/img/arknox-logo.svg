@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 436 116" width="436" height="116">
+  <defs>
+    <linearGradient id="arknoxGrad" gradientUnits="userSpaceOnUse" x1="28" y1="24" x2="228" y2="232">
+      <stop offset="0%" stop-color="#FF6D00"/>
+      <stop offset="55%" stop-color="#FF4500"/>
+      <stop offset="100%" stop-color="#FF2D20"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(8, 6) scale(0.40)" fill="none" stroke="url(#arknoxGrad)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 122,28 A 100,100 0 1,0 118,228 C 127,229 135,224 142,214 L 182,150" stroke-width="23"/>
+    <path d="M 154,128 L 118,72 L 68,154 L 130,154" stroke-width="21"/>
+    <path d="M 198,184 L 226,228" stroke-width="23"/>
+  </g>
+  <text x="122" y="70" fill="#FF4500" font-family="'Plus Jakarta Sans', 'Inter', 'Segoe UI', system-ui, sans-serif" font-size="50" font-weight="700" letter-spacing="-1.5">Arknox</text>
+  <text x="296" y="70" fill="#64748B" font-family="'Plus Jakarta Sans', 'Inter', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="600" letter-spacing="2.8">FRAMEWORK</text>
+</svg>

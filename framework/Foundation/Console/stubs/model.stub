@@ -1,0 +1,11 @@
+<?php
+
+namespace {{ namespace }};
+
+{{ factoryImport }}
+use Arknox\Database\Eloquent\Model;
+
+class {{ class }} extends Model
+{
+    {{ factory }}
+}

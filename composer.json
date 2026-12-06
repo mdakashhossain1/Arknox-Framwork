@@ -1,0 +1,253 @@
+{
+    "name": "arknox/framework",
+    "description": "The most advanced PHP framework for modern web development - 10x performance with banking-grade security",
+    "keywords": [
+        "framework",
+        "php",
+        "mvc",
+        "orm",
+        "performance",
+        "security",
+        "enterprise",
+        "arknox"
+    ],
+    "license": "MIT",
+    "type": "project",
+    "version": "1.0.0",
+    "authors": [
+        {
+            "name": "Arknox Team",
+            "email": "team@arknox.dev",
+            "homepage": "https://arknox.dev"
+        }
+    ],
+    "homepage": "https://arknox.dev",
+    "support": {
+        "issues": "https://github.com/arknox/framework/issues",
+        "source": "https://github.com/arknox/framework",
+        "docs": "https://docs.arknox.dev",
+        "forum": "https://community.arknox.dev"
+    },
+    "require": {
+        "php": "^8.2",
+        "ext-ctype": "*",
+        "ext-curl": "*",
+        "ext-filter": "*",
+        "ext-hash": "*",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "ext-openssl": "*",
+        "ext-pdo": "*",
+        "ext-session": "*",
+        "ext-tokenizer": "*",
+        "composer-runtime-api": "^2.2",
+        "brick/math": "^0.11|^0.12|^0.13|^0.14",
+        "doctrine/inflector": "^2.0.5",
+        "dragonmantank/cron-expression": "^3.4",
+        "egulias/email-validator": "^3.2.1|^4.0",
+        "fruitcake/php-cors": "^1.3",
+        "guzzlehttp/guzzle": "^7.8.2",
+        "guzzlehttp/uri-template": "^1.0",
+        "laravel/prompts": "^0.3.0",
+        "laravel/serializable-closure": "^1.3|^2.0",
+        "league/commonmark": "^2.8.1",
+        "league/flysystem": "^3.25.1",
+        "league/flysystem-local": "^3.25.1",
+        "league/uri": "^7.5.1",
+        "monolog/monolog": "^3.0",
+        "nesbot/carbon": "^3.8.4",
+        "nikic/php-parser": "^5.0",
+        "nunomaduro/termwind": "^2.0",
+        "predis/predis": "^2.3",
+        "psr/container": "^1.1.1|^2.0.1",
+        "psr/log": "^1.0|^2.0|^3.0",
+        "psr/simple-cache": "^1.0|^2.0|^3.0",
+        "ramsey/uuid": "^4.7",
+        "react/event-loop": "^1.5",
+        "react/socket": "^1.16",
+        "symfony/console": "^7.2.0",
+        "symfony/error-handler": "^7.2.0",
+        "symfony/finder": "^7.2.0",
+        "symfony/http-foundation": "^7.2.0",
+        "symfony/http-kernel": "^7.2.0",
+        "symfony/mailer": "^7.2.0",
+        "symfony/mime": "^7.2.0",
+        "symfony/polyfill-php83": "^1.33",
+        "symfony/polyfill-php84": "^1.34",
+        "symfony/polyfill-php85": "^1.34",
+        "symfony/process": "^7.2.0",
+        "symfony/routing": "^7.2.0",
+        "symfony/uid": "^7.2.0",
+        "symfony/var-dumper": "^7.2.0",
+        "tijsverkoyen/css-to-inline-styles": "^2.2.5",
+        "vlucas/phpdotenv": "^5.6.1",
+        "voku/portable-ascii": "^2.0.2"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.5.35",
+        "mockery/mockery": "^1.6.10",
+        "fakerphp/faker": "^1.24",
+        "symfony/var-dumper": "^7.0.3",
+        "phpstan/phpstan": "^1.10|^2.0",
+        "squizlabs/php_codesniffer": "^3.7",
+        "friendsofphp/php-cs-fixer": "^3.21"
+    },
+    "suggest": {
+        "ext-redis": "Required for Redis cache and session support",
+        "ext-memcached": "Required for Memcached cache support",
+        "ext-imagick": "Required for advanced image processing",
+        "ext-gd": "Required for basic image processing",
+        "ext-zip": "Required for file compression features",
+        "ext-bcmath": "Required for arbitrary precision mathematics",
+        "ext-intl": "Required for internationalization features"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/",
+            "Database\\Factories\\": "database/factories/",
+            "Database\\Seeders\\": "database/seeders/",
+            "Arknox\\": "framework/",
+            "Arknox\\Support\\": [
+                "framework/Macroable/",
+                "framework/Collections/",
+                "framework/Conditionable/",
+                "framework/Reflection/"
+            ]
+        },
+        "files": [
+            "framework/Foundation/ecosystem.php",
+            "framework/Collections/functions.php",
+            "framework/Collections/helpers.php",
+            "framework/Events/functions.php",
+            "framework/Filesystem/functions.php",
+            "framework/Foundation/helpers.php",
+            "framework/Log/functions.php",
+            "framework/Reflection/helpers.php",
+            "framework/Support/functions.php",
+            "framework/Support/helpers.php",
+            "framework/Seo/helpers.php"
+        ]
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "post-install-cmd": [
+            "@php arknox optimize:clear",
+            "@php arknox package:discover"
+        ],
+        "post-update-cmd": [
+            "@php arknox optimize:clear",
+            "@php arknox package:discover"
+        ],
+        "post-create-project-cmd": [
+            "@php arknox key:generate --ansi",
+            "@php arknox env:setup --ansi"
+        ],
+        "test": [
+            "vendor/bin/phpunit"
+        ],
+        "test-coverage": [
+            "vendor/bin/phpunit --coverage-html coverage"
+        ],
+        "analyse": [
+            "vendor/bin/phpstan analyse"
+        ],
+        "format": [
+            "vendor/bin/php-cs-fixer fix"
+        ],
+        "check-style": [
+            "vendor/bin/phpcs"
+        ],
+        "fix-style": [
+            "vendor/bin/phpcbf"
+        ],
+        "serve": [
+            "@php arknox serve"
+        ],
+        "fresh": [
+            "@php arknox migrate:fresh --seed"
+        ]
+    },
+    "extra": {
+        "arknox": {
+            "providers": [
+                "App\\Providers\\AppServiceProvider",
+                "App\\Providers\\AuthServiceProvider",
+                "App\\Providers\\EventServiceProvider",
+                "App\\Providers\\RouteServiceProvider"
+            ],
+            "aliases": {
+                "Arknox": "Arknox\\Core\\Facades\\Arknox",
+                "DB": "Arknox\\Core\\Facades\\DB",
+                "Cache": "Arknox\\Core\\Facades\\Cache",
+                "Event": "Arknox\\Core\\Facades\\Event",
+                "Queue": "Arknox\\Core\\Facades\\Queue",
+                "Plugin": "Arknox\\Core\\Facades\\Plugin"
+            }
+        },
+        "branch-alias": {
+            "dev-main": "1.0-dev"
+        }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "preferred-install": "dist",
+        "sort-packages": true,
+        "allow-plugins": {
+            "composer/package-versions-deprecated": true
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "bin": [
+        "arknox"
+    ],
+    "replace": {
+        "laravel/framework": "12.75.0",
+        "illuminate/auth": "12.75.0",
+        "illuminate/broadcasting": "12.75.0",
+        "illuminate/bus": "12.75.0",
+        "illuminate/cache": "12.75.0",
+        "illuminate/collections": "12.75.0",
+        "illuminate/concurrency": "12.75.0",
+        "illuminate/conditionable": "12.75.0",
+        "illuminate/config": "12.75.0",
+        "illuminate/console": "12.75.0",
+        "illuminate/container": "12.75.0",
+        "illuminate/contracts": "12.75.0",
+        "illuminate/cookie": "12.75.0",
+        "illuminate/database": "12.75.0",
+        "illuminate/encryption": "12.75.0",
+        "illuminate/events": "12.75.0",
+        "illuminate/filesystem": "12.75.0",
+        "illuminate/hashing": "12.75.0",
+        "illuminate/http": "12.75.0",
+        "illuminate/json-schema": "12.75.0",
+        "illuminate/log": "12.75.0",
+        "illuminate/macroable": "12.75.0",
+        "illuminate/mail": "12.75.0",
+        "illuminate/notifications": "12.75.0",
+        "illuminate/pagination": "12.75.0",
+        "illuminate/pipeline": "12.75.0",
+        "illuminate/process": "12.75.0",
+        "illuminate/queue": "12.75.0",
+        "illuminate/reflection": "12.75.0",
+        "illuminate/redis": "12.75.0",
+        "illuminate/routing": "12.75.0",
+        "illuminate/session": "12.75.0",
+        "illuminate/support": "12.75.0",
+        "illuminate/testing": "12.75.0",
+        "illuminate/translation": "12.75.0",
+        "illuminate/validation": "12.75.0",
+        "illuminate/view": "12.75.0",
+        "spatie/once": "12.75.0"
+    },
+    "provide": {
+        "psr/container-implementation": "1.1|2.0",
+        "psr/log-implementation": "1.0|2.0|3.0",
+        "psr/simple-cache-implementation": "1.0|2.0|3.0"
+    }
+}

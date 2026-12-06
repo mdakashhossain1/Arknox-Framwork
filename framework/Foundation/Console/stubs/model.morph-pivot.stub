@@ -1,0 +1,10 @@
+<?php
+
+namespace {{ namespace }};
+
+use Arknox\Database\Eloquent\Relations\MorphPivot;
+
+class {{ class }} extends MorphPivot
+{
+    //
+}

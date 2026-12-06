@@ -1,0 +1,17 @@
+<?php
+
+namespace {{ namespace }};
+
+use Arknox\Database\Console\Seeds\WithoutModelEvents;
+use Arknox\Database\Seeder;
+
+class {{ class }} extends Seeder
+{
+    /**
+     * Run the database seeds.
+     */
+    public function run(): void
+    {
+        //
+    }
+}

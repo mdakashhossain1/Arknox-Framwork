@@ -1,0 +1,8 @@
+<?php
+
+use Arknox\Http\Request;
+use Arknox\Support\Facades\Route;
+
+Route::get('/user', function (Request $request) {
+    return $request->user();
+})->middleware('auth:sanctum');
