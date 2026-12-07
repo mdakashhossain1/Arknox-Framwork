@@ -264,7 +264,7 @@ class ModelMakeCommand extends GeneratorCommand
         if ($this->option('factory') || $this->option('all')) {
             $modelPath = Str::of($this->argument('name'))->studly()->replace('/', '\\')->toString();
 
-            $factoryNamespace = '\\Database\\Factories\\'.$modelPath.'Factory';
+            $factoryNamespace = ($this->module() ? '\\'.$this->module()->namespace : '').'\\Database\\Factories\\'.$modelPath.'Factory';
 
             $factoryCode = <<<EOT
             /** @use HasFactory<$factoryNamespace> */

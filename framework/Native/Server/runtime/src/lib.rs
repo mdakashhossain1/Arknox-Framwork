@@ -1,14 +1,17 @@
 pub mod config;
 pub mod crypt;
 pub mod db;
+pub mod func;
 pub mod output;
 pub mod php;
+pub mod request;
 pub mod session;
+pub mod value;
 mod server;
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-pub use server::{run, Ctx, Kind, Reply, Router};
+pub use server::{run, Constraint, Ctx, Kind, Reply, Router};
 
 use config::Config;
 use crypt::Encrypter;
@@ -28,5 +31,9 @@ pub fn now() -> i64 {
 pub mod prelude {
     pub use crate::db::{self, Cast, Param};
     pub use crate::output::{Html, Json};
-    pub use crate::{Ctx, Kind, Reply, Result, Router};
+    pub use crate::request::{route_int, route_str, validate, Rule};
+    pub use crate::value::{fallback, Arr, Class, Key, Model, V};
+    pub use crate::{func, value as php};
+    pub use regex;
+    pub use crate::{Constraint, Ctx, Kind, Reply, Result, Router};
 }

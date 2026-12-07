@@ -6,12 +6,16 @@ use Arknox\Console\Concerns\CreatesMatchingTest;
 use Arknox\Console\Concerns\FindsAvailableModels;
 use Arknox\Contracts\Console\PromptsForMissingInput;
 use Arknox\Filesystem\Filesystem;
+use Arknox\Modules\Module;
+use Arknox\Modules\ModuleRepository;
 use Arknox\Support\Collection;
 use Arknox\Support\Str;
 use Symfony\Component\Console\Completion\CompletionInput;
 use Symfony\Component\Console\Completion\CompletionSuggestions;
 use Symfony\Component\Console\Completion\Suggestion;
 use Symfony\Component\Console\Input\InputArgument;
+use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Finder\Finder;
 
 abstract class GeneratorCommand extends Command implements PromptsForMissingInput
@@ -134,7 +138,31 @@ abstract class GeneratorCommand extends Command implements PromptsForMissingInpu
             $this->addTestOptions();
         }
 
+        if (! $this->getDefinition()->hasOption('module')) {
+            $this->getDefinition()->addOption(new InputOption('module', null, InputOption::VALUE_REQUIRED, 'Create it inside this module, such as Blog'));
+        }
+
         $this->files = $files;
+    }
+
+    /**
+     * The module given with --module, if any.
+     */
+    protected function module(): ?Module
+    {
+        $name = $this->hasOption('module') ? $this->option('module') : null;
+
+        return is_string($name) && $name !== '' ? $this->arknox->make(ModuleRepository::class)->resolve($name) : null;
+    }
+
+    protected function runCommand($command, array $arguments, OutputInterface $output)
+    {
+        $module = $this->hasOption('module') ? $this->option('module') : null;
+        if (is_string($module) && $module !== '' && ! isset($arguments['--module']) && $this->resolveCommand($command)->getDefinition()->hasOption('module')) {
+            $arguments['--module'] = $module;
+        }
+
+        return parent::runCommand($command, $arguments, $output);
     }
 
     /**
@@ -306,6 +334,10 @@ abstract class GeneratorCommand extends Command implements PromptsForMissingInpu
     {
         $name = Str::replaceFirst($this->rootNamespace(), '', $name);
 
+        if ($module = $this->module()) {
+            return $module->path('app/'.str_replace('\\', '/', $name).'.php');
+        }
+
         return $this->arknox['path'].'/'.str_replace('\\', '/', $name).'.php';
     }
 
@@ -432,6 +464,10 @@ abstract class GeneratorCommand extends Command implements PromptsForMissingInpu
      */
     protected function rootNamespace()
     {
+        if ($module = $this->module()) {
+            return $module->namespace.'\\';
+        }
+
         return $this->arknox->getNamespace();
     }
 
@@ -473,7 +509,7 @@ abstract class GeneratorCommand extends Command implements PromptsForMissingInpu
      */
     protected function viewPath($path = '')
     {
-        $views = $this->arknox['config']['view.paths'][0] ?? resource_path('views');
+        $views = $this->module()?->path('resources/views') ?? $this->arknox['config']['view.paths'][0] ?? resource_path('views');
 
         return $views.($path ? DIRECTORY_SEPARATOR.$path : $path);
     }

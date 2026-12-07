@@ -44,6 +44,7 @@ For the full mapping, the directory layout and package compatibility notes, read
 | Native compiler | `php arknox build:native module.php --dll`, then `NativeLibrary::load()` | [references/native-compiler.md](references/native-compiler.md) |
 | Traditional and AI SEO | `seo([...])`, `{!! seo_meta() !!}`, `config/seo.php`; `/robots.txt`, `/sitemap.xml`, `/llms.txt` are automatic | [references/seo.md](references/seo.md) |
 | Security headers | On for every `web` route; configure in `config/security.php` | [references/security.md](references/security.md) |
+| Modules (built in, no package) | `php arknox make:module Blog`, then `make:model Post --module=Blog -mf` | [references/modules.md](references/modules.md) |
 | PHP upgrade tooling | `php arknox upgrade:check --target=8.4`, `php arknox upgrade:fix` | section 7 |
 
 ## 4. How to build a feature
@@ -99,6 +100,7 @@ The full checklist with code examples is in [references/security.md](references/
 php arknox serve --turbo --workers=auto        # production-style server, one worker per CPU core
 php arknox serve                               # plain PHP development server
 php arknox make:model Post -mfsc               # model + migration + factory + seeder + controller
+php arknox make:module Blog                    # self-contained module; add --module=Blog to any make:* command
 php arknox make:request / make:policy / make:resource / make:job / make:event / make:test
 php arknox migrate                             # migrate:fresh --seed to rebuild locally
 php arknox route:list | config:show app | db:show | about
@@ -114,6 +116,7 @@ vendor/bin/phpunit                             # run the tests
 - Writing `php artisan` or `use Illuminate\...` in new application code.
 - Creating `app/Http/Kernel.php`, `app/Console/Kernel.php` or `RouteServiceProvider`. Laravel 12 structure: middleware, routing and exception handling live in `bootstrap/app.php`; providers in `bootstrap/providers.php`.
 - Adding Twig or another template engine. Arknox uses Blade only.
+- Installing a modules package (nwidart/laravel-modules and similar) or editing composer.json for module classes. Modules are built in.
 - Assuming the native compiler accepts any PHP. It accepts a strict `int`/`bool` subset only (see its reference).
 - Storing request data in static properties or singletons, or calling `dd()`/`exit()`, in an app that runs on turbo.
 - Reporting performance numbers you did not measure. The measured results are in `BENCHMARK_REPORT.md`.

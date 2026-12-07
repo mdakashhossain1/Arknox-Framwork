@@ -72,7 +72,7 @@ class TestMakeCommand extends GeneratorCommand
     {
         $name = Str::replaceFirst($this->rootNamespace(), '', $name);
 
-        return base_path('tests').str_replace('\\', '/', $name).'.php';
+        return ($this->module()?->path('tests') ?? base_path('tests')).str_replace('\\', '/', $name).'.php';
     }
 
     /**
@@ -97,7 +97,7 @@ class TestMakeCommand extends GeneratorCommand
      */
     protected function rootNamespace()
     {
-        return 'Tests';
+        return $this->module() ? $this->module()->namespace.'\\Tests' : 'Tests';
     }
 
     /**

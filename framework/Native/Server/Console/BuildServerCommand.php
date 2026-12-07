@@ -15,6 +15,8 @@ class BuildServerCommand extends Command
 
     protected $description = 'Compile routes to a native server binary for php arknox serve --native';
 
+    protected $hidden = true;
+
     public function handle(): int
     {
         $builder = new ServerBuilder($this->arknox);

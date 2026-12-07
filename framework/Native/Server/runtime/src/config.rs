@@ -14,6 +14,8 @@ pub struct Config {
     pub synchronous: Option<String>,
     pub busy_timeout: u64,
     pub headers: Vec<(String, String)>,
+    pub cors: Vec<(String, String)>,
+    pub debug: bool,
     pub hsts: Option<String>,
     pub down_file: Option<String>,
     pub session: SessionConfig,
@@ -51,15 +53,9 @@ impl Config {
             database: string(&root["database"]),
             synchronous: string(&root["synchronous"]).filter(|s| ["off", "normal", "full", "extra"].contains(&s.to_lowercase().as_str())),
             busy_timeout: root["busy_timeout"].as_u64().unwrap_or(5000),
-            headers: root["headers"]
-                .as_array()
-                .map(|pairs| {
-                    pairs
-                        .iter()
-                        .filter_map(|pair| Some((pair[0].as_str()?.to_string(), pair[1].as_str()?.to_string())))
-                        .collect()
-                })
-                .unwrap_or_default(),
+            headers: pairs(&root["headers"]),
+            cors: pairs(&root["cors"]),
+            debug: root["debug"].as_bool().unwrap_or(true),
             hsts: string(&root["hsts"]),
             down_file: string(&root["down_file"]),
             session: SessionConfig {
@@ -96,4 +92,11 @@ fn decode_key(key: &str) -> Result<Vec<u8>> {
         return Err("the native server supports AES-256-CBC keys only".into());
     }
     Ok(bytes)
+}
+
+fn pairs(value: &serde_json::Value) -> Vec<(String, String)> {
+    value
+        .as_array()
+        .map(|pairs| pairs.iter().filter_map(|pair| Some((pair[0].as_str()?.to_string(), pair[1].as_str()?.to_string()))).collect())
+        .unwrap_or_default()
 }

@@ -27,6 +27,8 @@ class TurboServeCommand extends Command
 
     protected $description = 'Serve the application from persistent in-memory workers (no bootstrap per request)';
 
+    protected $hidden = true;
+
     public function handle(): int
     {
         $host = (string) ($this->option('host') ?: Env::get('ARKNOX_SERVER_HOST', '127.0.0.1'));

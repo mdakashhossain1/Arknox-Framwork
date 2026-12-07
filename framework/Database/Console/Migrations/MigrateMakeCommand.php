@@ -4,6 +4,7 @@ namespace Arknox\Database\Console\Migrations;
 
 use Arknox\Contracts\Console\PromptsForMissingInput;
 use Arknox\Database\Migrations\MigrationCreator;
+use Arknox\Modules\ModuleRepository;
 use Arknox\Support\Composer;
 use Arknox\Support\Str;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -21,7 +22,8 @@ class MigrateMakeCommand extends BaseCommand implements PromptsForMissingInput
         {--table= : The table to migrate}
         {--path= : The location where the migration file should be created}
         {--realpath : Indicate any provided migration file paths are pre-resolved absolute paths}
-        {--fullpath : Output the full path of the migration (Deprecated)}';
+        {--fullpath : Output the full path of the migration (Deprecated)}
+        {--module= : Create the migration inside this module, such as Blog}';
 
     /**
      * The console command description.
@@ -130,6 +132,10 @@ class MigrateMakeCommand extends BaseCommand implements PromptsForMissingInput
             return ! $this->usingRealPath()
                 ? $this->arknox->basePath().'/'.$targetPath
                 : $targetPath;
+        }
+
+        if ($module = $this->input->getOption('module')) {
+            return $this->arknox->make(ModuleRepository::class)->resolve($module)->path('database/migrations');
         }
 
         return parent::getMigrationPath();

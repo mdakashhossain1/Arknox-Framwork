@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\Controller;
 use App\Models\User;
+use Arknox\Foundation\Http\FormRequest;
 use Arknox\Foundation\Testing\RefreshDatabase;
 use Arknox\Native\Server\ServerBuilder;
 use Arknox\Support\Facades\Route;
@@ -27,6 +29,7 @@ class NativeServerTest extends TestCase
             Route::get('/native/users', fn () => ['count' => User::count(), 'users' => User::orderBy('id')->limit(2)->get(['id', 'name'])]);
             Route::view('/native/view', 'native-list', ['items' => range(1, 5), 'title' => 'Tom <3']);
             Route::get('/native/users/{id}', fn ($id) => ['id' => $id]);
+            Route::post('/native/form', fn () => 'saved');
         });
     }
 
@@ -48,13 +51,32 @@ class NativeServerTest extends TestCase
         $this->assertContains('GET|HEAD /native/json', $result['native']);
         $this->assertContains('GET|HEAD /native/users', $result['native']);
         $this->assertContains('GET|HEAD /native/view', $result['native']);
-        $this->assertSame('route parameters are not compiled yet', $result['php']['GET|HEAD /native/users/{id}']);
+        $this->assertContains('GET|HEAD /native/users/{id}', $result['native']);
+        $this->assertSame('web routes other than GET are not compiled yet', $result['php']['POST /native/form']);
 
         $this->assertStringContainsString('Reply::json_static(b"{\"hello\":\"world\",\"path\":\"a\\\\/b\",\"n\":42}")', $result['source']);
         $this->assertStringContainsString('select count(*) as aggregate from \"users\"', $result['source']);
         $this->assertStringContainsString('select \"id\", \"name\" from \"users\" order by \"id\" asc limit 2', $result['source']);
         $this->assertStringContainsString('("password", Cast::Hidden)', $result['source']);
         $this->assertStringContainsString('out.raw(ctx.csrf_token());', $result['source']);
+    }
+
+    public function test_controllers_form_requests_and_route_model_binding_compile(): void
+    {
+        Route::middleware('api')->prefix('api')->group(function () {
+            Route::put('/native/users/{user}', [NativeUserController::class, 'update']);
+            Route::delete('/native/users/{user}', [NativeUserController::class, 'destroy']);
+        });
+
+        $result = (new ServerBuilder($this->app))->compile();
+
+        $this->assertContains('PUT /api/native/users/{user}', $result['native']);
+        $this->assertContains('DELETE /api/native/users/{user}', $result['native']);
+        $this->assertStringContainsString('select * from \"users\" where \"id\" = ? limit 1', $result['source']);
+        $this->assertStringContainsString('ctx.model_missing("No query results for model [App', $result['source']);
+        $this->assertStringContainsString('"The name field is required."', $result['source']);
+        $this->assertStringContainsString('db::update_plan(', $result['source']);
+        $this->assertStringContainsString('delete from \"users\" where \"id\" = ?', $result['source']);
     }
 
     public function test_the_native_binary_returns_the_same_bytes_as_php(): void
@@ -138,5 +160,30 @@ class NativeServerTest extends TestCase
     private function nullDevice(): string
     {
         return PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
+    }
+}
+
+final class NativeUserRequest extends FormRequest
+{
+    public function rules(): array
+    {
+        return ['name' => 'required|string|max:100'];
+    }
+}
+
+final class NativeUserController extends Controller
+{
+    public function update(NativeUserRequest $request, User $user)
+    {
+        $user->update($request->validated());
+
+        return $user;
+    }
+
+    public function destroy(User $user)
+    {
+        $user->delete();
+
+        return response()->noContent();
     }
 }

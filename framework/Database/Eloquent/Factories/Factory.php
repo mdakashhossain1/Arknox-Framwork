@@ -8,6 +8,7 @@ use Arknox\Container\Container;
 use Arknox\Contracts\Foundation\Application;
 use Arknox\Database\Eloquent\Collection as EloquentCollection;
 use Arknox\Database\Eloquent\Model;
+use Arknox\Modules\ModuleClassLoader;
 use Arknox\Support\Carbon;
 use Arknox\Support\Collection;
 use Arknox\Support\Enumerable;
@@ -944,6 +945,10 @@ abstract class Factory
         }
 
         $resolver = static::$modelNameResolvers[static::class] ?? static::$modelNameResolvers[self::class] ?? static::$modelNameResolver ?? function (self $factory) {
+            if ($module = ModuleClassLoader::moduleOf($factory::class)) {
+                return $module.'\\Models\\'.Str::replaceLast('Factory', '', Str::after($factory::class, $module.'\\Database\\Factories\\'));
+            }
+
             $namespacedFactoryBasename = Str::replaceLast(
                 'Factory', '', Str::replaceFirst(static::$namespace, '', $factory::class)
             );
@@ -1053,6 +1058,10 @@ abstract class Factory
     public static function resolveFactoryName(string $modelName)
     {
         $resolver = static::$factoryNameResolver ?? function (string $modelName) {
+            if ($module = ModuleClassLoader::moduleOf($modelName)) {
+                return $module.'\\Database\\Factories\\'.Str::after($modelName, $module.'\\Models\\').'Factory';
+            }
+
             $appNamespace = static::appNamespace();
 
             $modelName = Str::startsWith($modelName, $appNamespace.'Models\\')

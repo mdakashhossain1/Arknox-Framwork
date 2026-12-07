@@ -11,10 +11,14 @@
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
         </testsuite>
+        <testsuite name="Modules">
+            <directory suffix="Test.php">modules</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>
             <directory>app</directory>
+            <directory>framework/Modules</directory>
             <directory>framework/Server</directory>
             <directory>framework/Seo</directory>
             <directory>framework/Native</directory>

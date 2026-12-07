@@ -1,0 +1,18 @@
+<?php
+
+namespace {{ namespace }}\Tests\Feature;
+
+use Tests\TestCase;
+
+class {{ name }}Test extends TestCase
+{
+    public function test_the_module_page_renders(): void
+    {
+        $this->get('/{{ alias }}')->assertOk()->assertSee('{{ name }}');
+    }
+
+    public function test_the_module_api_responds(): void
+    {
+        $this->getJson('/api/{{ alias }}')->assertOk()->assertExactJson(['module' => '{{ name }}']);
+    }
+}

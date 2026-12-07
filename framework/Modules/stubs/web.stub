@@ -1,0 +1,6 @@
+<?php
+
+use {{ namespace }}\Http\Controllers\{{ name }}Controller;
+use Arknox\Support\Facades\Route;
+
+Route::get('/{{ alias }}', [{{ name }}Controller::class, 'index'])->name('{{ alias }}.index');

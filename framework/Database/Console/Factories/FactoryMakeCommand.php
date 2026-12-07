@@ -72,7 +72,7 @@ class FactoryMakeCommand extends GeneratorCommand
         $model = class_basename($namespaceModel);
 
         $namespace = $this->getNamespace(
-            Str::replaceFirst($this->rootNamespace(), 'Database\\Factories\\', $this->qualifyClass($this->getNameInput()))
+            Str::replaceFirst($this->rootNamespace(), ($this->module() ? $this->rootNamespace() : '').'Database\\Factories\\', $this->qualifyClass($this->getNameInput()))
         );
 
         $replace = [
@@ -102,7 +102,9 @@ class FactoryMakeCommand extends GeneratorCommand
     {
         $name = (new Stringable($name))->replaceFirst($this->rootNamespace(), '')->finish('Factory')->value();
 
-        return $this->arknox->databasePath().'/factories/'.str_replace('\\', '/', $name).'.php';
+        $directory = $this->module()?->path('database/factories') ?? $this->arknox->databasePath().'/factories';
+
+        return $directory.'/'.str_replace('\\', '/', $name).'.php';
     }
 
     /**

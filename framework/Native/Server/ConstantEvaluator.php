@@ -8,6 +8,7 @@ use PhpParser\ConstExprEvaluationException;
 use PhpParser\ConstExprEvaluator;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\ConstFetch;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Name;
 
@@ -20,6 +21,9 @@ final class ConstantEvaluator
     public function __construct()
     {
         $this->evaluator = new ConstExprEvaluator(function (Expr $expr) {
+            if ($expr instanceof ConstFetch && ! str_contains($expr->name->toString(), "\\") && defined($expr->name->toString())) {
+                return constant($expr->name->toString());
+            }
             if ($expr instanceof FuncCall && $expr->name instanceof Name) {
                 $name = strtolower($expr->name->toString());
                 $args = array_map(fn ($arg) => $arg instanceof Arg && ! $arg->unpack && $arg->name === null

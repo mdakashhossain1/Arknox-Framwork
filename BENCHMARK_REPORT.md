@@ -123,6 +123,28 @@ Against Laravel on `php -S`, `--workers=auto` serves 10x to 29x the requests. No
 - The constant JSON route is serialized at build time. The query and view routes run the query and render the template on every request.
 - A first run without group commit gave 2,176 to 2,327 req/s with database sessions, below Laravel Rust.
 
+## 7. API CRUD: controllers, FormRequests and Eloquent against Laravel Rust
+
+A JSON API over a `posts` table (2,000 rows, joined to `users` for `show`) with the same logic in both apps: paginated list, show, update, create, delete, a 422 validation failure and a CPU-heavy report route. `oha` 1.17.0, 16 connections, 10 s per route after a 2 s warm-up, SQLite in WAL mode, `APP_DEBUG=false`. Every Arknox response was compared byte for byte with PHP turbo; the only differences are the `Date` header and `Content-Length: 0` on 204 responses.
+
+| Route | Laravel Rust | Arknox turbo (PHP) | Arknox native, closures | Arknox native, controllers + FormRequest | Arknox native, Eloquent + route model binding |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| show | 31,691 | 9,493 | 110,230 | 113,094 | 99,079 |
+| list | 22,546 | 10,395 | 75,553 | 97,638 | 71,712 |
+| update | 11,578 | 2,985 | 86,087 | 83,815 | 98,376 |
+| create | 7,957 | 1,870 | 48,017 | 44,651 | 46,457 |
+| delete | 17,125 | 3,420 | 99,921 | 101,494 | 108,092 |
+| invalid (422) | 106,618 | 10,218 | 124,170 | 123,947 | 110,212 |
+| report (CPU) | 478 | 653 | 948 | | |
+
+All figures are req/s. The Eloquent `delete` run mostly hit already-deleted ids, so most of its responses are the native 404.
+
+- **Routes the native server compiles are 3x to 12x faster than Laravel Rust; routes that stay on PHP are 55% to 90% slower than it.** `php arknox build:server` lists every route with the reason it stays on PHP.
+- The native server compiles closures and controller actions, FormRequests whose `authorize()` returns `true` and whose `rules()` are constant (`required`, `nullable`, `sometimes`, `bail`, `string`, `integer`, `numeric`, `boolean`, `array`, `min`, `max`), `DB::table()` chains, Eloquent queries, implicit route model binding, `Model::create()`, `$model->update()` and `$model->delete()`.
+- Models with events, observers, global scopes other than soft deletes, accessors, mutators, `$appends` or eager loading stay on PHP, and so do MySQL and PostgreSQL: native database access is SQLite only.
+- A request that needs PHP (an exception, a non-JSON validation error, an unsupported value) is answered by PHP before anything is written. Set `ARKNOX_NATIVE_TRACE=1` to log why.
+- Laravel Octane was not measured.
+
 ## What the numbers mean
 
 - **The speedup comes from not booting the framework on every request.** That boot is the largest cost of a PHP request, and turbo pays it once.

@@ -19,6 +19,8 @@ class UpgradeFixCommand extends Command
 
     protected $description = 'Automatically fix PHP 8.2 → 8.5+ deprecations and legacy patterns in application code';
 
+    protected $hidden = true;
+
     public function handle(): int
     {
         $upgrader = new CodeUpgrader($this->arknox->basePath(), (string) $this->option('target'));

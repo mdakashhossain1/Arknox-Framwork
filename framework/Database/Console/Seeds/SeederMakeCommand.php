@@ -73,6 +73,10 @@ class SeederMakeCommand extends GeneratorCommand
     {
         $name = str_replace('\\', '/', Str::replaceFirst($this->rootNamespace(), '', $name));
 
+        if ($module = $this->module()) {
+            return $module->path('database/seeders/'.$name.'.php');
+        }
+
         if (is_dir($this->arknox->databasePath().'/seeds')) {
             return $this->arknox->databasePath().'/seeds/'.$name.'.php';
         }
@@ -87,6 +91,6 @@ class SeederMakeCommand extends GeneratorCommand
      */
     protected function rootNamespace()
     {
-        return 'Database\Seeders\\';
+        return ($this->module() ? $this->module()->namespace.'\\' : '').'Database\Seeders\\';
     }
 }

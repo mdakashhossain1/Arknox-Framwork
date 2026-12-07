@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Arknox\Native\Server;
 
+use Arknox\Foundation\Http\FormRequest;
+use Arknox\Http\Request;
+use Arknox\Routing\Controller;
+use Arknox\Routing\Middleware\SubstituteBindings;
 use Arknox\Routing\Route;
 use Arknox\Routing\ViewController;
 use Closure;
@@ -17,7 +21,11 @@ use PhpParser\NodeFinder;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\ParserFactory;
+use ReflectionClass;
 use ReflectionFunction;
+use ReflectionFunctionAbstract;
+use ReflectionMethod;
+use ReflectionNamedType;
 
 final class RouteCompiler
 {
@@ -28,20 +36,18 @@ final class RouteCompiler
         private readonly ConstantEvaluator $constants,
         private readonly QueryCompiler $queries,
         private readonly ViewCompiler $views,
+        private readonly CodeCompiler $code,
     ) {
     }
 
     /**
      * @param array<string, string> $groups middleware group name => 'Web' or 'Api' for groups the runtime reproduces
-     * @return array{kind: string, function: string, statics: list<string>}
+     * @return array{kind: string, function: string, statics: list<string>, constraints: array<string, string>}
      */
     public function compile(Route $route, string $function, array $groups): array
     {
-        if (! in_array('GET', $route->methods(), true)) {
-            throw new Unsupported('only GET routes are compiled');
-        }
-        if (str_contains($route->uri(), '{')) {
-            throw new Unsupported('route parameters are not compiled yet');
+        if (array_diff($route->methods(), ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE']) !== []) {
+            throw new Unsupported('OPTIONS and custom methods are not compiled');
         }
         if ($route->getDomain() !== null) {
             throw new Unsupported('domain routes are not compiled');
@@ -52,25 +58,57 @@ final class RouteCompiler
             throw new Unsupported('route middleware other than the web or api group is not compiled yet');
         }
         $kind = $groups[$middleware[0]];
+        if ($kind === 'Web' && ! in_array('GET', $route->methods(), true)) {
+            throw new Unsupported('web routes other than GET are not compiled yet');
+        }
+        $constraints = $this->constraints($route);
 
         $uses = $route->getAction('uses');
         if ($route->getActionName() === '\\' . ViewController::class || $route->getActionName() === ViewController::class) {
+            if ($route->parameterNames() !== []) {
+                throw new Unsupported('view routes with parameters are not compiled');
+            }
             $defaults = $route->defaults;
             if (($defaults['status'] ?? 200) !== 200 || ($defaults['headers'] ?? []) !== []) {
                 throw new Unsupported('view routes with a custom status or headers are not compiled');
             }
             [$body, $statics] = $this->view((string) $defaults['view'], (array) ($defaults['data'] ?? []), $function);
         } elseif ($uses instanceof Closure) {
-            [$body, $statics] = $this->closure($uses, $function);
+            [$body, $statics] = $this->closure($uses, $function, $route);
         } else {
-            throw new Unsupported('controller actions are not compiled yet');
+            [$body, $statics] = $this->controller($route, $function);
         }
 
         return [
             'kind' => $kind,
-            'function' => "fn {$function}(ctx: &mut Ctx<'_>) -> Result<Reply> {\nlet _ = &ctx;\n{$body}}\n",
+            'function' => "#[allow(unused_assignments, unused_mut, unused_variables)]
+fn {$function}(ctx: &mut Ctx<'_>) -> Result<Reply> {\nlet _ = &ctx;\n{$body}}\n",
             'statics' => $statics,
+            'constraints' => $constraints,
         ];
+    }
+
+    /**
+     * @return array<string, string> parameter => Rust Constraint
+     */
+    private function constraints(Route $route): array
+    {
+        $constraints = [];
+        foreach ($route->parameterNames() as $name) {
+            if (str_ends_with($name, '?') || app('router')->getBindingCallback($name) !== null) {
+                throw new Unsupported('optional and explicitly bound route parameters are not compiled');
+            }
+            $pattern = $route->wheres[$name] ?? null;
+            $constraints[$name] = match ($pattern) {
+                null => 'Constraint::Any',
+                '[0-9]+' => 'Constraint::Digits',
+                '[a-zA-Z]+' => 'Constraint::Alpha',
+                '[a-zA-Z0-9]+' => 'Constraint::AlphaNum',
+                default => throw new Unsupported('this route parameter pattern is not compiled'),
+            };
+        }
+
+        return $constraints;
     }
 
     /**
@@ -86,15 +124,197 @@ final class RouteCompiler
     /**
      * @return array{string, list<string>}
      */
-    private function closure(Closure $closure, string $function): array
+    private function closure(Closure $closure, string $function, Route $route): array
     {
         $reflection = new ReflectionFunction($closure);
-        if ($reflection->getNumberOfParameters() > 0 || $reflection->getClosureUsedVariables() !== []) {
-            throw new Unsupported('closures with parameters or use() variables are not compiled yet');
+        if ($reflection->getClosureUsedVariables() !== []) {
+            throw new Unsupported('closures with use() variables are not compiled yet');
         }
 
-        $expr = $this->returnedExpression($reflection);
+        $node = $this->closureNode($reflection);
+        $simple = $reflection->getNumberOfParameters() === 0 && $route->methods() === ['GET', 'HEAD'];
+        try {
+            $expr = $simple ? $this->singleReturn($node) : null;
+        } catch (Unsupported) {
+            $expr = null;
+        }
+        if ($expr === null) {
+            return $this->dynamic($reflection, $this->closureStatements($node), $route, $function);
+        }
+        try {
+            return $this->staticClosure($expr, $function);
+        } catch (Unsupported) {
+            return $this->dynamic($reflection, $this->closureStatements($node), $route, $function);
+        }
+    }
 
+    /**
+     * @return list<Stmt>
+     */
+    private function closureStatements(Expr\Closure|ArrowFunction $node): array
+    {
+        return $node instanceof ArrowFunction ? [new Stmt\Return_($node->expr)] : $node->stmts;
+    }
+
+    /**
+     * @return array{string, list<string>}
+     */
+    private function controller(Route $route, string $function): array
+    {
+        [$class, $method] = array_pad(explode('@', ltrim($route->getActionName(), '\\'), 2), 2, '__invoke');
+        if (! class_exists($class) || ! method_exists($class, $method)) {
+            throw new Unsupported('the controller action could not be found');
+        }
+        $reflection = new ReflectionMethod($class, $method);
+        if (! $reflection->isPublic() || $reflection->isStatic() || $reflection->isAbstract()) {
+            throw new Unsupported('controller actions are compiled when they are public instance methods');
+        }
+
+        $classReflection = new ReflectionClass($class);
+        $constructor = $classReflection->getConstructor();
+        if ($constructor !== null && ($constructor->getNumberOfParameters() > 0 || ($this->methodNode($constructor)->stmts ?? []) !== [])) {
+            throw new Unsupported('controllers with a constructor are not compiled yet');
+        }
+        if ($classReflection->hasMethod('callAction') && $classReflection->getMethod('callAction')->getDeclaringClass()->getName() !== Controller::class) {
+            throw new Unsupported('controllers that override callAction() are not compiled');
+        }
+
+        return $this->dynamic($reflection, $this->methodNode($reflection)->stmts ?? [], $route, $function);
+    }
+
+    private function methodNode(ReflectionMethod $reflection): Stmt\ClassMethod
+    {
+        $file = (string) $reflection->getFileName();
+        $ast = $this->files[$file] ??= $this->parse($file);
+        $matches = (new NodeFinder())->find($ast, fn (Node $node) => $node instanceof Stmt\ClassMethod
+            && $node->name->toLowerString() === strtolower($reflection->getName())
+            && $node->getStartLine() === $reflection->getStartLine());
+        if (count($matches) !== 1) {
+            throw new Unsupported('the method source could not be located unambiguously');
+        }
+
+        return $matches[0];
+    }
+
+    /**
+     * The rules of a FormRequest whose only customizations are a constant rules() array and an
+     * authorize() that returns true.
+     *
+     * @param class-string<FormRequest> $class
+     * @return array<mixed>
+     */
+    private function formRequestRules(string $class): array
+    {
+        $reflection = new ReflectionClass($class);
+        foreach ($reflection->getMethods() as $method) {
+            $declaring = $method->getDeclaringClass()->getName();
+            if (is_subclass_of($declaring, FormRequest::class) && ! in_array($method->getName(), ['rules', 'authorize'], true)) {
+                throw new Unsupported("FormRequests that define {$method->getName()}() are not compiled yet");
+            }
+        }
+        if (($reflection->getDefaultProperties()['stopOnFirstFailure'] ?? false) !== false) {
+            throw new Unsupported('FormRequests with stopOnFirstFailure are not compiled yet');
+        }
+        if ($reflection->hasMethod('authorize') && $reflection->getMethod('authorize')->getDeclaringClass()->getName() !== FormRequest::class
+            && $this->constants->evaluate($this->returnedValue($this->methodNode($reflection->getMethod('authorize')))) !== true) {
+            throw new Unsupported('FormRequests are compiled when authorize() returns true');
+        }
+        if (! $reflection->hasMethod('rules')) {
+            throw new Unsupported('the FormRequest has no rules() method');
+        }
+        $rules = $this->constants->evaluate($this->returnedValue($this->methodNode($reflection->getMethod('rules'))));
+        if (! is_array($rules)) {
+            throw new Unsupported('FormRequest rules() must return a constant array');
+        }
+
+        return $rules;
+    }
+
+    private function returnedValue(Stmt\ClassMethod $method): Expr
+    {
+        $stmts = array_values(array_filter($method->stmts ?? [], fn ($stmt) => ! $stmt instanceof Stmt\Nop));
+        if (count($stmts) !== 1 || ! $stmts[0] instanceof Stmt\Return_ || $stmts[0]->expr === null) {
+            throw new Unsupported("{$method->name->toString()}() is compiled when it is a single return statement");
+        }
+
+        return $stmts[0]->expr;
+    }
+
+    /**
+     * @return array{string, list<string>}
+     */
+    private function dynamic(ReflectionFunctionAbstract $reflection, array $stmts, Route $route, string $function): array
+    {
+        $names = $route->parameterNames();
+        $params = [];
+        $requestVars = [];
+        $formRules = null;
+        $bindings = [];
+        $index = 0;
+        $strict = str_contains((string) file_get_contents((string) $reflection->getFileName()), 'strict_types=1');
+        foreach ($reflection->getParameters() as $parameter) {
+            $type = $parameter->getType();
+            if ($type instanceof ReflectionNamedType && ! $type->isBuiltin()) {
+                if (is_subclass_of($type->getName(), FormRequest::class)) {
+                    if ($formRules !== null) {
+                        throw new Unsupported('actions with two FormRequests are not compiled');
+                    }
+                    $formRules = $this->formRequestRules($type->getName());
+                } elseif (ModelCompiler::isModel($type->getName())) {
+                    $bindings[$parameter->getName()] = [$type->getName(), $this->bindingIndex($route, $parameter->getName(), $names, $index), $route->bindingFieldFor($parameter->getName())];
+                    $index++;
+
+                    continue;
+                } elseif ($type->getName() !== Request::class && $type->getName() !== 'Illuminate\\Http\\Request') {
+                    throw new Unsupported('class-typed parameters (route model binding) are not compiled yet');
+                }
+                $requestVars[] = $parameter->getName();
+
+                continue;
+            }
+            if (! isset($names[$index]) || $parameter->isVariadic() || $parameter->isPassedByReference()) {
+                throw new Unsupported('closure parameters must match the route parameters');
+            }
+            $typeName = $type instanceof ReflectionNamedType ? $type->getName() : ($type === null ? 'mixed' : 'union');
+            $params[$parameter->getName()] = match (true) {
+                $typeName === 'int' && ! $strict => "route_int(ctx.param({$index}))?",
+                in_array($typeName, ['string', 'mixed'], true) => "route_str(ctx.param({$index}))",
+                default => throw new Unsupported("route parameters typed {$typeName} are not compiled"),
+            };
+            $index++;
+        }
+
+        $compiled = $this->code->compileRoute($stmts, $params, $requestVars, $function, $formRules, $bindings);
+
+        return [$compiled['body'], $compiled['statics']];
+    }
+
+    /**
+     * @param list<string> $names
+     */
+    private function bindingIndex(Route $route, string $parameter, array $names, int $index): int
+    {
+        if (($names[$index] ?? null) !== $parameter) {
+            throw new Unsupported('route model binding is compiled when the parameter has the route segment name and position');
+        }
+        if (app('router')->getBindingCallback($parameter) !== null) {
+            throw new Unsupported("the {$parameter} parameter has an explicit binding");
+        }
+        if (array_intersect(['api', 'web', SubstituteBindings::class], $route->gatherMiddleware()) === []) {
+            throw new Unsupported('route model binding needs the SubstituteBindings middleware');
+        }
+        if ($route->getMissing() !== null || $route->enforcesScopedBindings() || $route->allowsTrashedBindings()) {
+            throw new Unsupported('custom missing, scoped or trashed bindings are not compiled');
+        }
+
+        return $index;
+    }
+
+    /**
+     * @return array{string, list<string>}
+     */
+    private function staticClosure(Expr $expr, string $function): array
+    {
         if ($expr instanceof FuncCall && $expr->name instanceof Name && strtolower($expr->name->toString()) === 'view') {
             $args = $expr->args;
             if ($args === [] || count($args) > 2 || ! $args[0] instanceof Node\Arg) {
@@ -126,7 +346,7 @@ final class RouteCompiler
         throw new Unsupported('the returned value is not compiled yet');
     }
 
-    private function returnedExpression(ReflectionFunction $reflection): Expr
+    private function closureNode(ReflectionFunction $reflection): Expr\Closure|ArrowFunction
     {
         $file = (string) $reflection->getFileName();
         $ast = $this->files[$file] ??= $this->parse($file);
@@ -139,7 +359,11 @@ final class RouteCompiler
             throw new Unsupported('the closure source could not be located unambiguously');
         }
 
-        $node = $matches[0];
+        return $matches[0];
+    }
+
+    private function singleReturn(Expr\Closure|ArrowFunction $node): Expr
+    {
         if ($node instanceof ArrowFunction) {
             return $node->expr;
         }

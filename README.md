@@ -124,6 +124,8 @@ Against Laravel on `php -S` that is 10x to 29x. On the health page 8 workers ser
 
 Every response body and header matched the PHP version byte for byte (only the random CSRF token differs), and the session is shared with PHP in both directions. The database-session lead comes from group commit: one writer thread commits the sessions of all waiting requests in a single transaction, and each request still waits until its row is committed. Constant JSON is computed at build time.
 
+On a JSON CRUD API written with controllers, FormRequests and Eloquent (route model binding, `create`, `update`, `delete`), the compiled routes served 45,000 to 124,000 req/s against Laravel Rust's 8,000 to 107,000. **This holds only for routes the native server compiles.** A route that stays on PHP turbo was 55% to 90% slower than Laravel Rust in the same test. Native database access is SQLite only, and Laravel Octane has not been measured. Details: [BENCHMARK_REPORT.md, section 7](BENCHMARK_REPORT.md#7-api-crud-controllers-formrequests-and-eloquent-against-laravel-rust).
+
 ### What this means
 
 - **On `php -S` or PHP-FPM, Arknox and Laravel run at the same speed** (within run-to-run noise). The request path is the same code; the gains come from the turbo server and the compiler.
@@ -197,6 +199,8 @@ php arknox about                    # environment, drivers, cache status
 php arknox serve                    # plain PHP development server
 php arknox make:controller PostController --resource
 php arknox make:model Post -mfsc    # model + migration + factory + seeder + controller
+php arknox make:module Blog         # a self-contained module in modules/Blog
+php arknox make:model Post -mf --module=Blog   # any make:* command, inside a module
 php arknox make:middleware EnsureTeam
 php arknox make:request StorePostRequest
 php arknox make:job ProcessPodcast
@@ -277,6 +281,39 @@ php arknox serve --native --host=0.0.0.0 --port=8000 --workers=auto
 - Responses match PHP: `EncryptCookies` (AES-256-CBC), `StartSession` with the database or cookie driver, `XSRF-TOKEN`, the security headers and `json_encode` formatting.
 - Needs Rust on the server and SQLite as the default connection for compiled queries. Rebuild after changing compiled routes or views.
 
+### Modules
+
+Modules are built in; there is no package to install. Each folder in `modules/` with a `module.json` file is a module, and it is laid out like a small Arknox app:
+
+```text
+modules/Blog/
+  module.json                 {"name": "Blog", "enabled": true}
+  app/                        Modules\Blog\ (Http/Controllers, Models, Providers, Console/Commands, ...)
+  config/config.php           config('blog.*'); config/limits.php is config('blog.limits.*')
+  database/migrations/        run by php arknox migrate
+  database/factories/         Modules\Blog\Database\Factories\
+  database/seeders/           Modules\Blog\Database\Seeders\
+  lang/                       __('blog::messages.key')
+  resources/views/            view('blog::index')
+  routes/web.php              web middleware group
+  routes/api.php              api middleware group, /api prefix
+  tests/                      Modules\Blog\Tests\, run by vendor/bin/phpunit
+```
+
+```bash
+php arknox make:module Blog
+php arknox make:model Post --module=Blog -mfs
+php arknox make:controller PostController --module=Blog --api
+php arknox make:request StorePostRequest --module=Blog
+php arknox make:migration add_slug_to_posts --module=Blog
+```
+
+- Classes autoload without editing `composer.json` or running `composer dump-autoload`.
+- `app/Providers/BlogServiceProvider.php`, if present, is registered. Commands in `app/Console/Commands` are registered.
+- Model factories resolve inside the module (`Modules\Blog\Models\Post` uses `Modules\Blog\Database\Factories\PostFactory`).
+- Set `"enabled": false` in `module.json` to switch a module off. Module routes work with `route:cache` and compile to the native server like any other route.
+- The folder and the root namespace can be changed with `modules.path` and `modules.namespace` in `config/modules.php` (publish it with `php arknox config:publish modules`).
+
 ### SEO
 
 ```blade
@@ -316,10 +353,12 @@ app/                 controllers, models, providers
 bootstrap/app.php    routing, middleware and exception setup
 config/              app, database, session, security, seo, ...
 database/            migrations, factories, seeders
+modules/             self-contained modules (php arknox make:module Blog)
 framework/           the framework (Arknox\ namespace)
   Native/            compiler: analyzer, x86-64 assembler, PE writer, Rust backend
   Server/            turbo server
   Seo/               SEO manager, controller, facade, helpers
+  Modules/           module discovery, autoloading and make:module
   Compatibility/     upgrade:check / upgrade:fix
   ...                Laravel 12 core: Foundation, Database, View, Routing, Auth, Queue, ...
 public/              index.php and built assets

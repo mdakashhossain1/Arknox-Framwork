@@ -85,7 +85,7 @@ fn write_value(out: &mut Vec<u8>, value: &Value) {
         Value::Null => out.extend_from_slice(b"N;"),
         Value::Bool(b) => out.extend_from_slice(if *b { b"b:1;" } else { b"b:0;" }),
         Value::Int(i) => out.extend_from_slice(format!("i:{i};").as_bytes()),
-        Value::Float(f) => out.extend_from_slice(format!("d:{};", php_float(*f)).as_bytes()),
+        Value::Float(f) => out.extend_from_slice(format!("d:{};", float_repr(*f, 'E')).as_bytes()),
         Value::Str(s) => write_string(out, s),
         Value::Array(items) => {
             out.extend_from_slice(format!("a:{}:{{", items.len()).as_bytes());
@@ -107,17 +107,30 @@ fn write_string(out: &mut Vec<u8>, s: &[u8]) {
     out.extend_from_slice(b"\";");
 }
 
+/// PHP's float output with serialize_precision -1 (json_encode, serialize, var_export):
+/// the shortest round-trip digits, in exponent form below 1e-4 and from 1e17 up.
 pub fn php_float(f: f64) -> String {
+    float_repr(f, 'e')
+}
+
+pub fn float_repr(f: f64, e: char) -> String {
     if f.is_nan() {
         return "NAN".into();
     }
     if f.is_infinite() {
         return if f > 0.0 { "INF".into() } else { "-INF".into() };
     }
-    if f == f.trunc() && f.abs() < 1e15 {
-        return format!("{:.1}", f);
+    if f == 0.0 {
+        return if f.is_sign_negative() { "-0".into() } else { "0".into() };
     }
-    format!("{}", f)
+    let sci = format!("{:e}", f);
+    let (mantissa, exponent) = sci.split_once('e').unwrap_or((&sci, "0"));
+    let exponent: i32 = exponent.parse().unwrap_or(0);
+    if (-4..17).contains(&exponent) {
+        return format!("{}", f);
+    }
+    let mantissa = if mantissa.contains('.') { mantissa.to_string() } else { format!("{mantissa}.0") };
+    format!("{mantissa}{e}{}{}", if exponent < 0 { '-' } else { '+' }, exponent.abs())
 }
 
 struct Parser<'a> {

@@ -17,6 +17,8 @@ class ServeNativeCommand extends Command
 
     protected $description = 'Serve compiled routes natively and every other route from PHP turbo workers';
 
+    protected $hidden = true;
+
     /** @var array<int, resource> */
     private array $processes = [];
 
@@ -95,6 +97,8 @@ class ServeNativeCommand extends Command
                 $headers,
             )) : [],
             'hsts' => null,
+            'cors' => ServerBuilder::corsHeaders() ?? [],
+            'debug' => (bool) config('app.debug'),
             'down_file' => $this->arknox->storagePath('framework/down'),
             'session' => [
                 'driver' => $session['driver'] ?? 'database',

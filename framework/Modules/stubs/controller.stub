@@ -1,0 +1,14 @@
+<?php
+
+namespace {{ namespace }}\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use Arknox\View\View;
+
+class {{ name }}Controller extends Controller
+{
+    public function index(): View
+    {
+        return view('{{ alias }}::index', ['module' => config('{{ alias }}.name')]);
+    }
+}
