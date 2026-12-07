@@ -98,15 +98,15 @@ A compiled `.exe` peaks at **2.4 to 2.7 MB** of RAM (a 4 to 5 KB file), while th
 
 ### More cores, JIT, and Laravel on Apache
 
-At 16 concurrent connections with OPcache and JIT on for every server, default database sessions:
+At 16 concurrent connections with OPcache and JIT on for every server, Arknox `--workers=auto` against Laravel on Apache (mod_php, 64 threads):
 
-| Route | Laravel `php -S` | Laravel on Apache (64 threads) | Arknox turbo, 1 worker | vs Apache |
-| :--- | ---: | ---: | ---: | ---: |
-| JSON response | 168 req/s | 234 req/s | **1,166 req/s** | **5.0x** |
-| Eloquent query | 141 req/s | 234 req/s | **845 req/s** | **3.6x** |
-| Blade view | 152 req/s | 227 req/s | **889 req/s** | **3.9x** |
+| Route | Laravel on Apache | Arknox `--workers=auto` | Speedup | Laravel on Apache, array sessions | Arknox, array sessions | Speedup |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| JSON response | 240 req/s | **1,877 req/s** | **7.8x** (+682%) | 2,128 req/s | **5,120 req/s** | **2.4x** (+141%) |
+| Eloquent query | 245 req/s | **1,665 req/s** | **6.8x** (+580%) | 925 req/s | **6,809 req/s** | **7.4x** (+636%) |
+| Blade view | 268 req/s | **1,603 req/s** | **6.0x** (+498%) | 2,023 req/s | **7,561 req/s** | **3.7x** (+274%) |
 
-`--workers` multiplies that by the number of cores for CPU-bound routes: on 6 cores, 8 workers served **10,328 req/s** on the health page (4.5x one worker) and **3,718 req/s** on a 22 KB Blade page with array sessions (4.6x). JIT alone adds 12% to 34%.
+Against Laravel on `php -S` that is 10x to 29x. On the health page 8 workers served **10,328 req/s** (4.5x one worker). JIT alone adds 12% to 34%.
 
 ### What this means
 

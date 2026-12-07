@@ -8,7 +8,7 @@ All numbers below were measured on one machine, with both frameworks configured 
 | :--- | :--- |
 | Is Arknox faster than Laravel 12? | **Yes, with `serve --turbo`: 4.1x to 5.6x** with Laravel's default database sessions, **2.6x to 4.3x** for stateless API routes. |
 | Is it faster on PHP-FPM or `php -S`? | **No.** Same request path, same speed (within run-to-run noise). |
-| Against Laravel on a multi-threaded server? | **3.6x to 5.0x** for one turbo worker against Laravel on Apache with 64 threads, at 16 concurrent connections. |
+| Against Laravel on a multi-threaded server? | **2.4x to 7.8x** (+141% to +682%) with `--workers=auto` against Laravel on Apache with 64 threads, at 16 concurrent connections. |
 | Does it use more than one core? | **Yes, with `--workers`.** 8 workers handled 4.5x to 4.6x the requests of 1 worker on 6 cores (10,328 req/s on the health page). |
 | Is the turbo server stable? | **Yes.** 21,000 requests at concurrency 8: 0 failures, memory flat at about 73 MB. |
 | How fast is compiled code? | **12x to 34x** faster than PHP, **1x to 10.7x** faster than PHP with JIT, depending on the workload. |
@@ -68,13 +68,23 @@ CPU-bound functions compiled to a DLL and called from PHP through FFI, against t
 
 Same machine (6 cores, 12 threads), Apache Bench at **concurrency 16** with keep-alive. OPcache and the tracing JIT are on for every server, including Laravel.
 
-**Against Laravel on Apache** (mod_php, 64 threads, the multi-core way to serve Laravel on Windows), default database sessions:
+**Against Laravel on Apache** (mod_php, 64 threads, the multi-core way to serve Laravel on Windows). Default database sessions:
 
-| Route | Laravel `php -S` | Laravel on Apache | Arknox turbo, 1 worker | vs Apache |
-| :--- | ---: | ---: | ---: | ---: |
-| `/bench/json` | 168 req/s | 234 req/s | **1,166 req/s** | **5.0x** |
-| `/bench/db` | 141 req/s | 234 req/s | **845 req/s** | **3.6x** |
-| `/bench/view` | 152 req/s | 227 req/s | **889 req/s** | **3.9x** |
+| Route | Laravel `php -S` | Laravel on Apache | Arknox, 1 worker | Arknox, `--workers=auto` | auto vs Apache |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `/bench/json` | 173 req/s | 240 req/s | 1,201 req/s | **1,877 req/s** | **7.8x** (+682%) |
+| `/bench/db` | 102 req/s | 245 req/s | 840 req/s | **1,665 req/s** | **6.8x** (+580%) |
+| `/bench/view` | 153 req/s | 268 req/s | 881 req/s | **1,603 req/s** | **6.0x** (+498%) |
+
+Array sessions (what Redis sessions behave like in production):
+
+| Route | Laravel `php -S` | Laravel on Apache | Arknox, 1 worker | Arknox, `--workers=auto` | auto vs Apache |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `/bench/json` | 397 req/s | 2,128 req/s | 1,710 req/s | **5,120 req/s** | **2.4x** (+141%) |
+| `/bench/db` | 237 req/s | 925 req/s | 1,058 req/s | **6,809 req/s** | **7.4x** (+636%) |
+| `/bench/view` | 361 req/s | 2,023 req/s | 1,180 req/s | **7,561 req/s** | **3.7x** (+274%) |
+
+Against Laravel on `php -S`, `--workers=auto` serves 10x to 29x the requests. No request failed in any run. With array sessions a single turbo worker is slower than Apache on the JSON and Blade routes, because Apache uses every core; run turbo with `--workers=auto` in production.
 
 **Scaling with `--workers`** (8 workers on 6 physical cores, load generator on the same machine):
 
@@ -88,8 +98,6 @@ Same machine (6 cores, 12 threads), Apache Bench at **concurrency 16** with keep
 - **Shared storage does not scale with workers.** With 8 workers, the `/` page reached 3,718 req/s with array sessions, 3,050 with cookie sessions, 1,840 to 2,066 with SQLite database sessions (SQLite allows one writer at a time) and 613 with file sessions on Windows. Use Redis or cookie sessions in production with several workers.
 - **Database sessions now skip unchanged writes:** a returning visitor whose session data did not change costs one `SELECT` instead of a `SELECT` plus an `UPDATE` (the row is still refreshed at least once a minute).
 - Each turbo worker uses about 48 MB of private memory.
-
-The comparison of `--workers=auto` against Laravel on Apache could not be completed on this machine because it ran out of free memory during the run; it will be added when re-measured.
 
 ## What the numbers mean
 

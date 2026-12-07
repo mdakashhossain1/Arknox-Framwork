@@ -219,7 +219,7 @@ Installing arknox/arknox (v12.75.0)
 <div class="stats">
   <div class="wrap">
     <div class="stat reveal"><b>5.6<em>x</em></b><span>JSON throughput vs Laravel 12 with default database sessions</span></div>
-    <div class="stat reveal"><b>4.5<em>x</em></b><span>More throughput again with --workers: 8 workers on 6 cores, 10,328 req/s</span></div>
+    <div class="stat reveal"><b>7.8<em>x</em></b><span>Laravel on Apache vs Arknox --workers=auto, 16 connections: up to +682%</span></div>
     <div class="stat reveal"><b>34<em>x</em></b><span>Recursive function compiled to machine code vs plain PHP</span></div>
     <div class="stat reveal"><b>2.7<em> MB</em></b><span>Peak RAM of a compiled binary, against 21-27 MB in PHP</span></div>
   </div>
@@ -256,7 +256,7 @@ Installing arknox/arknox (v12.75.0)
       <span><i style="background:var(--accent);opacity:.8"></i>Arknox serve --turbo</span>
       <span><i style="background:var(--accent)"></i>Arknox serve --turbo with keep-alive</span>
     </div>
-    <p class="method">That is +311% to +463% throughput at one connection. At 16 connections one worker serves 3.6x to 5.0x the requests of Laravel on Apache with 64 threads, and <code>--workers</code> multiplies CPU-bound routes by about the number of cores. Stateless API routes gain 2.6x to 4.3x. On a plain php -S or PHP-FPM server Arknox and Laravel run at the same speed, because the request path is the same code: the gains come from the turbo server and the compiler. Full method and raw numbers in <a href="https://github.com/mdakashhossain1/Arknox-Framwork/blob/main/BENCHMARK_REPORT.md">BENCHMARK_REPORT.md</a>.</p>
+    <p class="method">That is +311% to +463% throughput at one connection. At 16 connections, <code>--workers=auto</code> serves 2.4x to 7.8x the requests of Laravel on Apache with 64 threads (+141% to +682%), and 10x to 29x Laravel on php -S. Stateless API routes gain 2.6x to 4.3x. On a plain php -S or PHP-FPM server Arknox and Laravel run at the same speed, because the request path is the same code: the gains come from the turbo server and the compiler. Full method and raw numbers in <a href="https://github.com/mdakashhossain1/Arknox-Framwork/blob/main/BENCHMARK_REPORT.md">BENCHMARK_REPORT.md</a>.</p>
   </div>
 </section>
 
