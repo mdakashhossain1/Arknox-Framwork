@@ -40,6 +40,7 @@ For the full mapping, the directory layout and package compatibility notes, read
 | Feature | Use it like this | Details |
 | :--- | :--- | :--- |
 | Turbo server | `php arknox serve --turbo --workers=auto` | [references/turbo.md](references/turbo.md) |
+| Native server (VPS) | `php arknox build:server`, then `php arknox serve --native` | [references/native-server.md](references/native-server.md) |
 | Native compiler | `php arknox build:native module.php --dll`, then `NativeLibrary::load()` | [references/native-compiler.md](references/native-compiler.md) |
 | Traditional and AI SEO | `seo([...])`, `{!! seo_meta() !!}`, `config/seo.php`; `/robots.txt`, `/sitemap.xml`, `/llms.txt` are automatic | [references/seo.md](references/seo.md) |
 | Security headers | On for every `web` route; configure in `config/security.php` | [references/security.md](references/security.md) |
@@ -103,6 +104,7 @@ php arknox migrate                             # migrate:fresh --seed to rebuild
 php arknox route:list | config:show app | db:show | about
 php arknox optimize                            # cache config, routes, events and views for production
 php arknox upgrade:check --target=8.4          # report PHP deprecations; upgrade:fix applies safe fixes
+php arknox build:server --dry-run              # which routes compile to the native server, and why not
 php arknox build:native module.php --dll       # compile a hot int/bool function to machine code
 vendor/bin/phpunit                             # run the tests
 ```

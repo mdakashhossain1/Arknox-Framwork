@@ -125,6 +125,15 @@ class ServeCommand extends Command
      */
     public function handle()
     {
+        if ($this->option('native')) {
+            return $this->call('serve:native', array_filter([
+                '--host' => $this->input->getParameterOption('--host', null),
+                '--port' => $this->option('port'),
+                '--workers' => $this->option('workers'),
+                '--no-jit' => $this->option('no-jit'),
+            ]));
+        }
+
         if ($this->option('turbo')) {
             return $this->call('serve:turbo', array_filter([
                 '--host' => $this->input->getParameterOption('--host', null),
@@ -442,6 +451,7 @@ class ServeCommand extends Command
             ['tries', null, InputOption::VALUE_OPTIONAL, 'The max number of ports to attempt to serve from', 10],
             ['no-reload', null, InputOption::VALUE_NONE, 'Do not reload the development server on .env file changes'],
             ['turbo', null, InputOption::VALUE_NONE, 'Serve from persistent in-memory workers instead of the PHP development server'],
+            ['native', null, InputOption::VALUE_NONE, 'Serve compiled routes from the native server (run build:server first) and the rest from turbo workers'],
             ['workers', null, InputOption::VALUE_REQUIRED, 'Number of turbo worker processes, or "auto" for one per CPU core'],
             ['no-jit', null, InputOption::VALUE_NONE, 'Do not enable OPcache and the JIT compiler for turbo workers'],
         ];

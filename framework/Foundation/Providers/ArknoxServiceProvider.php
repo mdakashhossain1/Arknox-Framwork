@@ -9,6 +9,8 @@ use Arknox\Compatibility\Console\UpgradeFixCommand;
 use Arknox\Contracts\Http\Kernel;
 use Arknox\Http\Middleware\SetSecurityHeaders;
 use Arknox\Native\Console\BuildNativeCommand;
+use Arknox\Native\Server\Console\BuildServerCommand;
+use Arknox\Native\Server\Console\ServeNativeCommand;
 use Arknox\Seo\SeoServiceProvider;
 use Arknox\Server\Console\TurboServeCommand;
 use Arknox\Support\AggregateServiceProvider;
@@ -30,6 +32,8 @@ class ArknoxServiceProvider extends AggregateServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([
                 BuildNativeCommand::class,
+                BuildServerCommand::class,
+                ServeNativeCommand::class,
                 TurboServeCommand::class,
                 UpgradeCheckCommand::class,
                 UpgradeFixCommand::class,

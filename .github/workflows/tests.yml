@@ -39,3 +39,33 @@ jobs:
 
       - name: Run the test suite
         run: vendor/bin/phpunit
+
+  native:
+    runs-on: ubuntu-latest
+
+    name: Native server
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo_sqlite, sqlite3, fileinfo
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare the application
+        run: |
+          cp .env.example .env
+          php arknox key:generate
+
+      - name: Test the Rust runtime
+        run: cargo test --release --manifest-path framework/Native/Server/runtime/Cargo.toml
+
+      - name: Build and test the native server
+        run: vendor/bin/phpunit --filter NativeServerTest
+        env:
+          ARKNOX_NATIVE_TESTS: '1'

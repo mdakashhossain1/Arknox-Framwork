@@ -1,0 +1,27 @@
+[package]
+name = "arknox-native"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Runtime for routes compiled by php arknox build:server"
+publish = false
+
+[dependencies]
+aes = "0.8"
+base64 = "0.22"
+bytes = "1"
+cbc = { version = "0.1", features = ["alloc"] }
+hmac = "0.12"
+http-body-util = "0.1"
+httpdate = "1"
+hyper = { version = "1", features = ["http1", "server", "client"] }
+hyper-util = { version = "0.1", features = ["tokio", "client-legacy", "http1"] }
+mimalloc = "0.1"
+percent-encoding = "2"
+rand = "0.8"
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde_json = "1"
+sha1 = "0.10"
+sha2 = "0.10"
+socket2 = { version = "0.5", features = ["all"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "signal", "sync"] }

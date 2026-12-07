@@ -32,6 +32,7 @@ On top of that core, Arknox adds:
 | Addition | What it does | Command / entry point |
 | :--- | :--- | :--- |
 | **Turbo server** | Boots the app once and keeps it in memory, with OPcache + JIT on and one worker per CPU core. Every request still runs the full HTTP kernel, middleware, sessions and Eloquent, with per-request state reset. | `php arknox serve --turbo --workers=auto` |
+| **Native server** | Compiles eligible Laravel routes (closures, `Route::view`, Eloquent queries, Blade views) into a Rust HTTP server with the same responses, cookies and sessions as PHP. Every other route is proxied to turbo workers. For VPS deployments. | `php arknox build:server`, `php arknox serve --native` |
 | **Native compiler** | Compiles strict, typed PHP to x86-64 machine code: a Windows `.exe`, or a `.dll` you call from PHP through FFI. Rust-style error messages. | `php arknox build:native` |
 | **Traditional & AI SEO** | Meta, OpenGraph, Twitter Cards and JSON-LD helpers; `/robots.txt`, `/sitemap.xml`, `/llms.txt` and `/llms-full.txt` served automatically. | `seo()`, `seo_meta()`, `config/seo.php` |
 | **Security headers** | `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP on every web response; optional CSP; HSTS on HTTPS. | `config/security.php` |
@@ -108,6 +109,21 @@ At 16 concurrent connections with OPcache and JIT on for every server, Arknox `-
 
 Against Laravel on `php -S` that is 10x to 29x. On the health page 8 workers served **10,328 req/s** (4.5x one worker). JIT alone adds 12% to 34%.
 
+### Native server against Laravel Rust
+
+`php arknox serve --native` against the [`laravel-rust`](https://crates.io/crates/laravel-rust) 0.2.0 skeleton on the same machine, both on SQLite in WAL mode with `synchronous=normal`, measured with `oha` (16 connections, 60,000 requests per route, no failed requests):
+
+| Route | Laravel Rust | Arknox Native | Speedup |
+| :--- | ---: | ---: | ---: |
+| JSON response, database sessions | 4,162 req/s | **17,281 req/s** | **4.2x** |
+| Eloquent query, database sessions | 2,862 req/s | **13,605 req/s** | **4.8x** |
+| Blade view, database sessions | 3,685 req/s | **14,292 req/s** | **3.9x** |
+| JSON response, cookie sessions | 100,741 req/s | **117,357 req/s** | **1.17x** |
+| Eloquent query, cookie sessions | 28,417 req/s | **103,096 req/s** | **3.6x** |
+| Blade view, cookie sessions | 76,145 req/s | **106,304 req/s** | **1.4x** |
+
+Every response body and header matched the PHP version byte for byte (only the random CSRF token differs), and the session is shared with PHP in both directions. The database-session lead comes from group commit: one writer thread commits the sessions of all waiting requests in a single transaction, and each request still waits until its row is committed. Constant JSON is computed at build time.
+
 ### What this means
 
 - **On `php -S` or PHP-FPM, Arknox and Laravel run at the same speed** (within run-to-run noise). The request path is the same code; the gains come from the turbo server and the compiler.
@@ -159,6 +175,10 @@ php arknox serve --turbo                          # persistent server on 127.0.0
 php arknox serve --turbo --workers=auto           # one worker per CPU core
 php arknox serve:turbo --host=0.0.0.0 --port=9000 --workers=8 --max-requests=50000
 php arknox serve:turbo --no-jit                   # skip OPcache + JIT for the workers
+
+php arknox build:server                           # compile eligible routes into a native server (needs cargo)
+php arknox build:server --dry-run                 # list which routes compile and why the others stay on PHP
+php arknox serve --native --workers=auto          # native server in front, PHP turbo workers behind it
 
 php arknox build:native module.php                # native .exe (entry point: function main(): int)
 php arknox build:native module.php --dll          # .dll callable from PHP via NativeLibrary
@@ -244,6 +264,19 @@ php arknox serve --turbo --workers=auto
 - Code must be turbo-safe: no per-request data in static properties or singletons (use `scoped` bindings), and no `exit()`, `die()` or `dd()`.
 - For production, run it behind Nginx or Caddy with HTTPS, under a process supervisor, and use Redis for sessions and cache with several workers.
 
+### Native server
+
+```bash
+php arknox build:server
+php arknox serve --native --host=0.0.0.0 --port=8000 --workers=auto
+```
+
+- `build:server` reads your routes, compiles the ones it can into a Rust crate under `storage/framework/native/` and builds it with cargo (release, LTO). `--dry-run` lists every route with the reason it stays on PHP.
+- Compiled today: `GET` routes without parameters in the `web` or `api` group whose action is a closure returning an array, a string, an Eloquent query (`where`, `orderBy`, `limit`, `get`, `count`, `first`, `find`) or `view()`, and `Route::view`. Blade views with `{{ }}`, `@foreach` (with `$loop`), `@if` and `@csrf` over constant data compile; anything else falls back.
+- `serve --native` starts the binary on the public port and turbo workers on an internal port. Uncompiled routes, non-`GET` requests, sessions holding objects or a logged-in user, and maintenance mode are proxied to PHP.
+- Responses match PHP: `EncryptCookies` (AES-256-CBC), `StartSession` with the database or cookie driver, `XSRF-TOKEN`, the security headers and `json_encode` formatting.
+- Needs Rust on the server and SQLite as the default connection for compiled queries. Rebuild after changing compiled routes or views.
+
 ### SEO
 
 ```blade
@@ -269,6 +302,7 @@ CSRF, rate limiting, session and token guards, gates and policies, Argon2id/Bcry
 
 ## Known limitations
 
+- The native server compiles only the route shapes listed above; controllers, route parameters, `POST` forms, authenticated pages and `@extends` layouts run on PHP. Its numbers were measured on Windows; Linux results may differ.
 - The compiler supports `int` and `bool` code only (no strings, arrays or floats yet) and produces Windows x64 binaries.
 - The turbo server does not handle multipart file uploads yet, and streamed responses are buffered. Serve upload endpoints through PHP-FPM.
 - Arknox has no hosting platform of its own; deploy like any PHP app.

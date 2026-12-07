@@ -99,6 +99,30 @@ Against Laravel on `php -S`, `--workers=auto` serves 10x to 29x the requests. No
 - **Database sessions now skip unchanged writes:** a returning visitor whose session data did not change costs one `SELECT` instead of a `SELECT` plus an `UPDATE` (the row is still refreshed at least once a minute).
 - Each turbo worker uses about 48 MB of private memory.
 
+## 6. Native server against Laravel Rust (v12.76.0)
+
+`php arknox serve --native --workers=2` against the `laravel-rust` 0.2.0 skeleton (release build), same machine and routes as above. Both use SQLite in WAL mode with `synchronous=normal`. Load generator: `oha` 1.17.0, 16 connections, 3,000 warm-up requests, then 60,000 measured requests per route. No request failed.
+
+| Route | Laravel Rust | Arknox Native | Speedup |
+| :--- | ---: | ---: | ---: |
+| JSON response, database sessions | 4,162 req/s | **17,281 req/s** | **4.2x** |
+| Eloquent query, database sessions | 2,862 req/s | **13,605 req/s** | **4.8x** |
+| Blade view, database sessions | 3,685 req/s | **14,292 req/s** | **3.9x** |
+| JSON response, cookie sessions | 100,741 req/s | **117,357 req/s** | **1.17x** |
+| Eloquent query, cookie sessions | 28,417 req/s | **103,096 req/s** | **3.6x** |
+| Blade view, cookie sessions | 76,145 req/s | **106,304 req/s** | **1.4x** |
+
+| Route | Laravel Rust p99 | Arknox Native p99 |
+| :--- | ---: | ---: |
+| JSON, database sessions | 37.72 ms | 20.33 ms |
+| JSON, cookie sessions | 0.30 ms | 0.25 ms |
+
+- Response bodies and headers were compared with the PHP turbo server byte for byte; only the per-session CSRF token differs.
+- A session created by the native server is read by PHP and the reverse.
+- Database sessions: the native server batches the writes of concurrent requests into one transaction (group commit). Each response is sent only after its row is committed.
+- The constant JSON route is serialized at build time. The query and view routes run the query and render the template on every request.
+- A first run without group commit gave 2,176 to 2,327 req/s with database sessions, below Laravel Rust.
+
 ## What the numbers mean
 
 - **The speedup comes from not booting the framework on every request.** That boot is the largest cost of a PHP request, and turbo pays it once.
