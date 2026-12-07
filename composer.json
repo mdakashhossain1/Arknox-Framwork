@@ -134,13 +134,9 @@
         }
     },
     "scripts": {
-        "post-install-cmd": [
-            "@php arknox optimize:clear",
-            "@php arknox package:discover"
-        ],
-        "post-update-cmd": [
-            "@php arknox optimize:clear",
-            "@php arknox package:discover"
+        "post-autoload-dump": [
+            "Arknox\\Foundation\\ComposerScripts::postAutoloadDump",
+            "@php arknox package:discover --ansi"
         ],
         "post-create-project-cmd": [
             "@php arknox key:generate --ansi",
