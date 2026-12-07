@@ -31,7 +31,7 @@ On top of that core, Arknox adds:
 
 | Addition | What it does | Command / entry point |
 | :--- | :--- | :--- |
-| **Turbo server** | Boots the app once and keeps it in memory. Every request still runs the full HTTP kernel, middleware, sessions and Eloquent, with per-request state reset. | `php arknox serve --turbo` |
+| **Turbo server** | Boots the app once and keeps it in memory, with OPcache + JIT on and one worker per CPU core. Every request still runs the full HTTP kernel, middleware, sessions and Eloquent, with per-request state reset. | `php arknox serve --turbo --workers=auto` |
 | **Native compiler** | Compiles strict, typed PHP to x86-64 machine code: a Windows `.exe`, or a `.dll` you call from PHP through FFI. Rust-style error messages. | `php arknox build:native` |
 | **Traditional & AI SEO** | Meta, OpenGraph, Twitter Cards and JSON-LD helpers; `/robots.txt`, `/sitemap.xml`, `/llms.txt` and `/llms-full.txt` served automatically. | `seo()`, `seo_meta()`, `config/seo.php` |
 | **Security headers** | `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP on every web response; optional CSP; HSTS on HTTPS. | `config/security.php` |
@@ -48,7 +48,7 @@ Requirements: **PHP 8.2+**, **Composer 2**, and **Node.js 20+** for the frontend
 composer create-project arknox/arknox my-app
 cd my-app
 npm install && npm run build
-php arknox serve --turbo
+php arknox serve --turbo --workers=auto
 ```
 
 `create-project` copies `.env`, generates the app key, creates the SQLite database and runs the migrations. Open <http://127.0.0.1:8000>.
@@ -96,11 +96,24 @@ CPU-bound functions compiled to a DLL and called from PHP, compared with the sam
 
 A compiled `.exe` peaks at **2.4 to 2.7 MB** of RAM (a 4 to 5 KB file), while the same program in PHP peaks at **21 to 27 MB**.
 
+### More cores, JIT, and Laravel on Apache
+
+At 16 concurrent connections with OPcache and JIT on for every server, default database sessions:
+
+| Route | Laravel `php -S` | Laravel on Apache (64 threads) | Arknox turbo, 1 worker | vs Apache |
+| :--- | ---: | ---: | ---: | ---: |
+| JSON response | 168 req/s | 234 req/s | **1,166 req/s** | **5.0x** |
+| Eloquent query | 141 req/s | 234 req/s | **845 req/s** | **3.6x** |
+| Blade view | 152 req/s | 227 req/s | **889 req/s** | **3.9x** |
+
+`--workers` multiplies that by the number of cores for CPU-bound routes: on 6 cores, 8 workers served **10,328 req/s** on the health page (4.5x one worker) and **3,718 req/s** on a 22 KB Blade page with array sessions (4.6x). JIT alone adds 12% to 34%.
+
 ### What this means
 
 - **On `php -S` or PHP-FPM, Arknox and Laravel run at the same speed** (within run-to-run noise). The request path is the same code; the gains come from the turbo server and the compiler.
 - **Turbo is stable:** a 21,000-request soak test at concurrency 8 had 0 failures and memory stayed flat at about 73 MB.
-- **Memory:** Laravel on `php -S` 52.4 MB, Arknox on `php -S` 51.0 MB, Arknox turbo 72.4 MB (one long-lived process).
+- **Memory:** Laravel on `php -S` 52.4 MB, Arknox on `php -S` 51.0 MB, Arknox turbo 72.4 MB (one long-lived process; about 48 MB private memory per extra worker).
+- **Shared storage does not scale with workers:** SQLite allows one writer at a time and file sessions are slow on Windows. Use Redis or cookie sessions when running several workers.
 - **The compiler speeds up CPU-bound code**, not database or network I/O.
 
 Method, raw numbers and reproduction steps: [BENCHMARK_REPORT.md](BENCHMARK_REPORT.md).
@@ -112,7 +125,7 @@ Method, raw numbers and reproduction steps: [BENCHMARK_REPORT.md](BENCHMARK_REPO
 | | Arknox | Laravel 12 |
 | :--- | :--- | :--- |
 | Eloquent, Blade, queues, events, mail, scheduler, auth, validation | ✅ Same core | ✅ |
-| Persistent server | ✅ Built in, Windows/macOS/Linux, no extensions | ➖ Octane + Swoole, RoadRunner or FrankenPHP |
+| Persistent server | ✅ Built in, multi-worker, Windows/macOS/Linux, no extensions | ➖ Octane + Swoole, RoadRunner or FrankenPHP |
 | Compile PHP to machine code | ✅ `build:native` | ❌ |
 | `llms.txt`, sitemap, robots, JSON-LD | ✅ Built in | ➖ Third-party packages |
 | Security headers by default | ✅ | ➖ Write your own middleware |
@@ -142,8 +155,10 @@ All Laravel Artisan commands are available through `php arknox`. Run `php arknox
 ### Arknox commands
 
 ```bash
-php arknox serve --turbo                          # persistent server on 127.0.0.1:8000
-php arknox serve:turbo --host=0.0.0.0 --port=9000 --max-requests=50000
+php arknox serve --turbo                          # persistent server on 127.0.0.1:8000, JIT on
+php arknox serve --turbo --workers=auto           # one worker per CPU core
+php arknox serve:turbo --host=0.0.0.0 --port=9000 --workers=8 --max-requests=50000
+php arknox serve:turbo --no-jit                   # skip OPcache + JIT for the workers
 
 php arknox build:native module.php                # native .exe (entry point: function main(): int)
 php arknox build:native module.php --dll          # .dll callable from PHP via NativeLibrary
@@ -219,12 +234,15 @@ error[E0308]: mismatched types
 ### Turbo server
 
 ```bash
-php arknox serve --turbo
+php arknox serve --turbo --workers=auto
 ```
 
+- Workers start with OPcache and the tracing JIT when the PHP install has OPcache (`--no-jit` to skip).
+- `--workers=N` or `auto` runs one process per core. On Linux the workers share the port with `SO_REUSEPORT`; on Windows and macOS a small built-in balancer forwards connections. Crashed or recycled (`--max-requests`) workers are restarted, and all workers stop with the supervisor.
 - Auth guards, sessions, cookies, locale, query log, log context and scoped bindings are reset after each request.
 - Static files under `public/` are served directly.
-- For production, run it behind Nginx or Caddy with HTTPS, under a supervisor, with `--max-requests` to recycle the worker. Run several workers on different ports to use more CPU cores.
+- Code must be turbo-safe: no per-request data in static properties or singletons (use `scoped` bindings), and no `exit()`, `die()` or `dd()`.
+- For production, run it behind Nginx or Caddy with HTTPS, under a process supervisor, and use Redis for sessions and cache with several workers.
 
 ### SEO
 
@@ -252,7 +270,7 @@ CSRF, rate limiting, session and token guards, gates and policies, Argon2id/Bcry
 ## Known limitations
 
 - The compiler supports `int` and `bool` code only (no strings, arrays or floats yet) and produces Windows x64 binaries.
-- The turbo server is one process. Multipart file uploads are not handled yet, and streamed responses are buffered.
+- The turbo server does not handle multipart file uploads yet, and streamed responses are buffered. Serve upload endpoints through PHP-FPM.
 - Arknox has no hosting platform of its own; deploy like any PHP app.
 
 ---
@@ -273,8 +291,26 @@ framework/           the framework (Arknox\ namespace)
 public/              index.php and built assets
 resources/           Blade views, React and CSS
 routes/              web.php, api.php, console.php
+tests/               PHPUnit Feature and Unit tests
+.claude/skills/      AI skill that teaches coding agents how to build on Arknox
 docs/                GitHub Pages landing page
 ```
+
+## Tests
+
+```bash
+vendor/bin/phpunit
+```
+
+The suite covers the pages, SEO endpoints, security headers, the session handler, the native compiler and a real multi-worker turbo server. GitHub Actions runs it on Linux (PHP 8.2, 8.3, 8.4) and Windows.
+
+## Building with AI agents
+
+Arknox ships an AI skill so coding agents know how to use the framework correctly: how Laravel docs map onto Arknox, turbo-safe code rules, the compiler's language, SEO, and a security checklist with a complete worked feature.
+
+- **Claude Code** loads `.claude/skills/arknox/` automatically in an Arknox project.
+- **Other agents** (Codex, Cursor, Copilot, Gemini and others) read `AGENTS.md`, which points to the same skill.
+- **Any other project or chat:** copy `.claude/skills/arknox/` into your agent's skills folder, or paste `SKILL.md` into the conversation.
 
 ## Production checklist
 

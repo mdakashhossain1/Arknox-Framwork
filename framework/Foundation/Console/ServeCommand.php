@@ -126,7 +126,12 @@ class ServeCommand extends Command
     public function handle()
     {
         if ($this->option('turbo')) {
-            return $this->call('serve:turbo', array_filter(['--host' => $this->input->getParameterOption('--host', null), '--port' => $this->option('port')]));
+            return $this->call('serve:turbo', array_filter([
+                '--host' => $this->input->getParameterOption('--host', null),
+                '--port' => $this->option('port'),
+                '--workers' => $this->option('workers'),
+                '--no-jit' => $this->option('no-jit'),
+            ]));
         }
 
         $environmentFile = $this->option('env')
@@ -436,7 +441,9 @@ class ServeCommand extends Command
             ['port', null, InputOption::VALUE_OPTIONAL, 'The port to serve the application on', Env::get('SERVER_PORT')],
             ['tries', null, InputOption::VALUE_OPTIONAL, 'The max number of ports to attempt to serve from', 10],
             ['no-reload', null, InputOption::VALUE_NONE, 'Do not reload the development server on .env file changes'],
-            ['turbo', null, InputOption::VALUE_NONE, 'Serve from a persistent in-memory worker instead of the PHP development server'],
+            ['turbo', null, InputOption::VALUE_NONE, 'Serve from persistent in-memory workers instead of the PHP development server'],
+            ['workers', null, InputOption::VALUE_REQUIRED, 'Number of turbo worker processes, or "auto" for one per CPU core'],
+            ['no-jit', null, InputOption::VALUE_NONE, 'Do not enable OPcache and the JIT compiler for turbo workers'],
         ];
     }
 }

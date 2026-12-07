@@ -219,7 +219,7 @@ Installing arknox/arknox (v12.75.0)
 <div class="stats">
   <div class="wrap">
     <div class="stat reveal"><b>5.6<em>x</em></b><span>JSON throughput vs Laravel 12 with default database sessions</span></div>
-    <div class="stat reveal"><b>4.1<em>x</em></b><span>Eloquent query route, same data and caches on both sides</span></div>
+    <div class="stat reveal"><b>4.5<em>x</em></b><span>More throughput again with --workers: 8 workers on 6 cores, 10,328 req/s</span></div>
     <div class="stat reveal"><b>34<em>x</em></b><span>Recursive function compiled to machine code vs plain PHP</span></div>
     <div class="stat reveal"><b>2.7<em> MB</em></b><span>Peak RAM of a compiled binary, against 21-27 MB in PHP</span></div>
   </div>
@@ -256,7 +256,7 @@ Installing arknox/arknox (v12.75.0)
       <span><i style="background:var(--accent);opacity:.8"></i>Arknox serve --turbo</span>
       <span><i style="background:var(--accent)"></i>Arknox serve --turbo with keep-alive</span>
     </div>
-    <p class="method">That is +311% to +463% throughput. Stateless API routes gain 2.6x to 4.3x. On a plain php -S or PHP-FPM server Arknox and Laravel run at the same speed, because the request path is the same code: the gains come from the turbo server and the compiler. Full method and raw numbers in <a href="https://github.com/mdakashhossain1/Arknox-Framwork/blob/main/BENCHMARK_REPORT.md">BENCHMARK_REPORT.md</a>.</p>
+    <p class="method">That is +311% to +463% throughput at one connection. At 16 connections one worker serves 3.6x to 5.0x the requests of Laravel on Apache with 64 threads, and <code>--workers</code> multiplies CPU-bound routes by about the number of cores. Stateless API routes gain 2.6x to 4.3x. On a plain php -S or PHP-FPM server Arknox and Laravel run at the same speed, because the request path is the same code: the gains come from the turbo server and the compiler. Full method and raw numbers in <a href="https://github.com/mdakashhossain1/Arknox-Framwork/blob/main/BENCHMARK_REPORT.md">BENCHMARK_REPORT.md</a>.</p>
   </div>
 </section>
 
@@ -275,7 +275,7 @@ Installing arknox/arknox (v12.75.0)
         </thead>
         <tbody>
           <tr><td>Eloquent, Blade, queues, events, mail, scheduler, auth, validation</td><td class="yes"><i class="ti ti-check"></i>All included</td><td class="yes"><i class="ti ti-check"></i>All included</td></tr>
-          <tr><td>Persistent server</td><td class="yes"><i class="ti ti-check"></i>Built in: serve --turbo, runs on Windows, macOS, Linux</td><td class="partial"><i class="ti ti-minus"></i>Octane package plus Swoole, RoadRunner or FrankenPHP</td></tr>
+          <tr><td>Persistent server</td><td class="yes"><i class="ti ti-check"></i>Built in: serve --turbo, multi-worker with JIT, Windows, macOS, Linux</td><td class="partial"><i class="ti ti-minus"></i>Octane package plus Swoole, RoadRunner or FrankenPHP</td></tr>
           <tr><td>Compile PHP to machine code</td><td class="yes"><i class="ti ti-check"></i>build:native, .exe or FFI .dll</td><td class="no"><i class="ti ti-x"></i>Not available</td></tr>
           <tr><td>AI SEO: llms.txt, sitemap, robots, JSON-LD</td><td class="yes"><i class="ti ti-check"></i>Built in, sitemap generated from routes</td><td class="partial"><i class="ti ti-minus"></i>Third-party packages</td></tr>
           <tr><td>Security headers on every page</td><td class="yes"><i class="ti ti-check"></i>On by default, configurable</td><td class="partial"><i class="ti ti-minus"></i>Write your own middleware</td></tr>
@@ -308,7 +308,7 @@ Installing arknox/arknox (v12.75.0)
       <div class="tile t-turbo reveal">
         <i class="ti ti-server-bolt"></i>
         <h3>Turbo server</h3>
-        <p>The app boots once and stays in memory. Sessions, auth and the database are reset per request. 21,000-request soak test: zero failures, flat memory.</p>
+        <p>The app boots once and stays in memory, one worker per core with JIT. Sessions, auth and the database are reset per request. 21,000-request soak test: zero failures.</p>
       </div>
       <div class="tile t-seo reveal">
         <i class="ti ti-world-search"></i>
@@ -349,7 +349,7 @@ Installing arknox/arknox (v12.75.0)
     </div>
     <div class="gap-list reveal">
       <div><h3>The compiler handles int and bool code</h3><p>Strings, arrays and floats are not supported yet, and binaries are Windows x64 only.</p></div>
-      <div><h3>Turbo is a single process</h3><p>File uploads (multipart) are not handled yet and streamed responses are buffered. Run several workers behind a proxy for more cores.</p></div>
+      <div><h3>Turbo has no file uploads yet</h3><p>Multipart uploads are not handled and streamed responses are buffered; serve those endpoints through PHP-FPM. Use Redis sessions with several workers.</p></div>
       <div><h3>No hosting platform of its own</h3><p>Deploy like any PHP app: Nginx or Apache with PHP-FPM, or turbo behind a reverse proxy.</p></div>
       <div><h3>Small community</h3><p>The Laravel 12 documentation covers the core; Arknox features are documented in the README.</p></div>
     </div>
@@ -363,8 +363,9 @@ Installing arknox/arknox (v12.75.0)
     <div class="steps">
       <div class="step reveal"><span>Create the app</span><code>composer create-project arknox/arknox my-app</code></div>
       <div class="step reveal"><span>Build the frontend</span><code>npm install &amp;&amp; npm run build</code></div>
-      <div class="step reveal"><span>Run it</span><code>php arknox serve --turbo</code></div>
+      <div class="step reveal"><span>Run it</span><code>php arknox serve --turbo --workers=auto</code></div>
       <div class="step reveal"><span>Compile hot code</span><code>php arknox build:native module.php --dll</code></div>
+      <div class="step reveal"><span>Brief your AI agent</span><code>.claude/skills/arknox/SKILL.md</code></div>
     </div>
   </div>
 </section>

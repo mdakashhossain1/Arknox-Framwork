@@ -8,6 +8,8 @@ All numbers below were measured on one machine, with both frameworks configured 
 | :--- | :--- |
 | Is Arknox faster than Laravel 12? | **Yes, with `serve --turbo`: 4.1x to 5.6x** with Laravel's default database sessions, **2.6x to 4.3x** for stateless API routes. |
 | Is it faster on PHP-FPM or `php -S`? | **No.** Same request path, same speed (within run-to-run noise). |
+| Against Laravel on a multi-threaded server? | **3.6x to 5.0x** for one turbo worker against Laravel on Apache with 64 threads, at 16 concurrent connections. |
+| Does it use more than one core? | **Yes, with `--workers`.** 8 workers handled 4.5x to 4.6x the requests of 1 worker on 6 cores (10,328 req/s on the health page). |
 | Is the turbo server stable? | **Yes.** 21,000 requests at concurrency 8: 0 failures, memory flat at about 73 MB. |
 | How fast is compiled code? | **12x to 34x** faster than PHP, **1x to 10.7x** faster than PHP with JIT, depending on the workload. |
 | How much memory does a compiled program use? | **2.4 to 2.7 MB**, against 21 to 27 MB for the same program in PHP. |
@@ -61,6 +63,33 @@ CPU-bound functions compiled to a DLL and called from PHP through FFI, against t
 | Compiled with the x64 backend | 4 to 5 KB | 2.4 to 2.7 MB |
 | Compiled with the Rust backend | ~120 KB | 3.2 MB |
 | Same program run by PHP | n/a | 21 to 27 MB |
+
+## 5. Multi-worker turbo, JIT and Laravel on Apache (v12.75.1)
+
+Same machine (6 cores, 12 threads), Apache Bench at **concurrency 16** with keep-alive. OPcache and the tracing JIT are on for every server, including Laravel.
+
+**Against Laravel on Apache** (mod_php, 64 threads, the multi-core way to serve Laravel on Windows), default database sessions:
+
+| Route | Laravel `php -S` | Laravel on Apache | Arknox turbo, 1 worker | vs Apache |
+| :--- | ---: | ---: | ---: | ---: |
+| `/bench/json` | 168 req/s | 234 req/s | **1,166 req/s** | **5.0x** |
+| `/bench/db` | 141 req/s | 234 req/s | **845 req/s** | **3.6x** |
+| `/bench/view` | 152 req/s | 227 req/s | **889 req/s** | **3.9x** |
+
+**Scaling with `--workers`** (8 workers on 6 physical cores, load generator on the same machine):
+
+| Route | 1 worker, JIT off | 1 worker, JIT on | 8 workers, JIT on | 8 workers vs 1 worker |
+| :--- | ---: | ---: | ---: | ---: |
+| `/up` (health page) | 1,739 req/s | 2,314 req/s | **10,328 req/s** | **4.5x** |
+| `/` (22 KB Blade page, array sessions) | n/a | 804 req/s | **3,718 req/s** | **4.6x** |
+
+- **JIT** (now on by default for turbo workers) adds 12% to 34% on its own.
+- **Several workers multiply CPU-bound throughput** by roughly the number of physical cores. A single worker already uses all of one core (CPU time equals wall time).
+- **Shared storage does not scale with workers.** With 8 workers, the `/` page reached 3,718 req/s with array sessions, 3,050 with cookie sessions, 1,840 to 2,066 with SQLite database sessions (SQLite allows one writer at a time) and 613 with file sessions on Windows. Use Redis or cookie sessions in production with several workers.
+- **Database sessions now skip unchanged writes:** a returning visitor whose session data did not change costs one `SELECT` instead of a `SELECT` plus an `UPDATE` (the row is still refreshed at least once a minute).
+- Each turbo worker uses about 48 MB of private memory.
+
+The comparison of `--workers=auto` against Laravel on Apache could not be completed on this machine because it ran out of free memory during the run; it will be added when re-measured.
 
 ## What the numbers mean
 

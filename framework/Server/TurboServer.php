@@ -42,6 +42,7 @@ class TurboServer
         protected string $host = '127.0.0.1',
         protected int $port = 8000,
         protected int $maxRequests = 0,
+        protected bool $reusePort = false,
     ) {
         $this->kernel = $app->make(Kernel::class);
         $this->date = gmdate('D, d M Y H:i:s').' GMT';
@@ -55,7 +56,7 @@ class TurboServer
         $loop->addPeriodicTimer(1.0, fn () => $this->date = gmdate('D, d M Y H:i:s').' GMT');
 
         $socket = new SocketServer("{$this->host}:{$this->port}", [
-            'tcp' => ['backlog' => 1024, 'so_reuseaddr' => true],
+            'tcp' => ['backlog' => 1024, 'so_reuseaddr' => true, 'so_reuseport' => $this->reusePort],
         ], $loop);
 
         $socket->on('connection', function (ConnectionInterface $connection): void {

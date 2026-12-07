@@ -6,6 +6,7 @@ namespace Arknox\Foundation\Providers;
 
 use Arknox\Compatibility\Console\UpgradeCheckCommand;
 use Arknox\Compatibility\Console\UpgradeFixCommand;
+use Arknox\Contracts\Http\Kernel;
 use Arknox\Http\Middleware\SetSecurityHeaders;
 use Arknox\Native\Console\BuildNativeCommand;
 use Arknox\Seo\SeoServiceProvider;
@@ -20,7 +21,11 @@ class ArknoxServiceProvider extends AggregateServiceProvider
 
     public function boot(): void
     {
-        $this->app['router']->pushMiddlewareToGroup('web', SetSecurityHeaders::class);
+        $addSecurityHeaders = fn (Kernel $kernel) => $kernel->appendMiddlewareToGroup('web', SetSecurityHeaders::class);
+        if ($this->app->resolved(Kernel::class)) {
+            $addSecurityHeaders($this->app->make(Kernel::class));
+        }
+        $this->app->afterResolving(Kernel::class, $addSecurityHeaders);
 
         if ($this->app->runningInConsole()) {
             $this->commands([

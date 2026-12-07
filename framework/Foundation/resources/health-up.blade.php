@@ -34,8 +34,9 @@
                 <p class="mt-2 text-gray-500 dark:text-gray-400 text-sm leading-relaxed">
                     HTTP request received.
 
-                    @if (defined('ARKNOX_START'))
-                        Response rendered in {{ round((microtime(true) - ARKNOX_START) * 1000) }}ms.
+                    @php($startedAt = request()->server('REQUEST_TIME_FLOAT') ?: (defined('ARKNOX_START') ? ARKNOX_START : null))
+                    @if ($startedAt)
+                        Response rendered in {{ round((microtime(true) - $startedAt) * 1000) }}ms.
                     @endif
                 </p>
             </div>

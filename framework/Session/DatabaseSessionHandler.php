@@ -51,6 +51,20 @@ class DatabaseSessionHandler implements ExistenceAwareInterface, SessionHandlerI
     protected $exists;
 
     /**
+     * Seconds an unchanged session may go without rewriting its row.
+     *
+     * @var int
+     */
+    protected $touchInterval = 60;
+
+    /**
+     * The payload and last activity of the row read for this request.
+     *
+     * @var array{0: string, 1: int}|null
+     */
+    protected $stored;
+
+    /**
      * Create a new database session handler instance.
      *
      * @param  \Arknox\Database\ConnectionInterface  $connection
@@ -103,11 +117,25 @@ class DatabaseSessionHandler implements ExistenceAwareInterface, SessionHandlerI
 
         if (isset($session->payload)) {
             $this->exists = true;
+            $this->stored = [$session->payload, (int) $session->last_activity];
 
             return base64_decode($session->payload);
         }
 
         return '';
+    }
+
+    /**
+     * Determine if the session row already holds this data and was touched recently.
+     *
+     * @param  string  $data
+     * @return bool
+     */
+    protected function isUnchangedAndFresh($data)
+    {
+        return $this->stored !== null
+            && $this->stored[0] === base64_encode($data)
+            && $this->currentTime() - $this->stored[1] < $this->touchInterval;
     }
 
     /**
@@ -129,6 +157,10 @@ class DatabaseSessionHandler implements ExistenceAwareInterface, SessionHandlerI
      */
     public function write($sessionId, $data): bool
     {
+        if ($this->isUnchangedAndFresh($data)) {
+            return true;
+        }
+
         $payload = $this->getDefaultPayload($data);
 
         if (! $this->exists) {
@@ -140,6 +172,8 @@ class DatabaseSessionHandler implements ExistenceAwareInterface, SessionHandlerI
         } else {
             $this->performInsert($sessionId, $payload);
         }
+
+        $this->stored = [$payload['payload'], $payload['last_activity']];
 
         return $this->exists = true;
     }
